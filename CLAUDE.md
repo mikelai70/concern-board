@@ -6,7 +6,7 @@
 工作坊設計方提出的需求文件（例如 `docs/concern-board_v0.5_交接需求.md`）是**需求輸入**，不是規格：經 Mike 確認後先寫進 `docs/spec.md` 的決策紀錄，之後一律以 spec 為準。
 
 ## 鐵則
-1. **決策紀錄 T1～T30、R1～R6 不得自行重新詮釋。** 發現規格有問題時，停下來向 Mike 說明並提出建議，經同意後先改 `docs/spec.md` 的決策紀錄，再改程式。
+1. **決策紀錄 T1～T42、R1～R6 不得自行重新詮釋。** 發現規格有問題時，停下來向 Mike 說明並提出建議，經同意後先改 `docs/spec.md` 的決策紀錄，再改程式。
 2. 業務規則只能寫在 `logic.js`（純函式），畫面只能呼叫它。
 3. PIN 不能出現在任何能被讀到的路徑，也不能存進 localStorage。JSON 匯出不包含 `access` 和 `secrets`。
 4. 不新增外部網域。只能使用：gstatic（Firebase SDK 10.12.0）、cdn.sheetjs.com（0.20.3）、`*.firebaseio.com`、googleapis。QR code 套件要內嵌。
