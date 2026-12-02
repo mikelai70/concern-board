@@ -83,9 +83,10 @@ flowchart LR
 
 | 階段 | 時間 | 小幫手 | 參與者手機 | 投影畫面 |
 |---|---|---|---|---|
-| ① 收集 | 14:25 | 輸入本組 2～3 個小組關注點：題目、分類，以及有沒有改寫 | 等待畫面 | 依組別 |
+| ⓪ 全場輪流問答（v0.5，T36） | 13:52 | 每聽到一個提問就輸入一題：文字、分類；只能改本組的 | 等待畫面 | 最新一題放大＋依全場序號的清單；上方「全部／各組」按鈕篩選（只在投影頁有效） |
+| ① 收集 | 14:25 | 輸入本組 2～3 個小組關注點：題目、分類（T31：不再標示改寫） | 等待畫面 | 依組別；只顯示小組關注點，不帶入問答（T41） |
 | ② 合併 | 14:40 | 合併相似的題目（可以跨組），必要時拆回 | 等待畫面 | 全部（依分類） |
-| ③ 分享 | 14:55 | 不能編輯 | 等待畫面 | 依組別，主持人逐組切換 |
+| ③ 分享 | 14:55 | 不能編輯 | 等待畫面 | 依組別；上方各組按鈕預設全部隱藏，主持人依序點亮（T40）；合併題只條列該組的原始題目（T39） |
 | ④ 投票：實質影響 | 15:07 | 不能編輯 | 選 1～3 題送出，可以改票 | 題目＋已投票人數（不顯示票數）＋QR code 與場次代碼（T27） |
 | ⑤ 投票：成本 | 15:11 | 不能編輯 | 同上 | 同上 |
 | ⑥ 結果 | 15:15 | 不能編輯 | 「感謝參與」 | 兩類並排：名次、占比和票數（例如「35.7%（20 票）」，T28），優先聚焦項目加上標示 |
@@ -97,11 +98,12 @@ flowchart LR
 ## A6. 操作要點
 
 **小幫手**
+- **全場輪流問答**（v0.5，只在這個階段）：輸入框＋「實質影響／成本」按鈕（預設＝本組上一題的分類），按 Enter 送出、可以連續輸入；下方可以修改、刪除本組已送出的提問（T37、T41）。同一組可以用兩台裝置同時登入。
 - 不需要按「儲存」：停止輸入 0.5 秒就會自動寫入。右上角的燈號顯示連線狀態：● 已同步、● 離線，恢復後自動同步。
 - **合併**：勾選 2 題以上 → 按「合併」→ 選用其中一題的文字或自己改寫 → 產生新題目，組別自動合併標示（例如「第 1、3 組」）。原題會隱藏起來，但不會被刪除。
   - 只有同一分類的題目能合併（T23）。分類寫錯時，先把它改成正確的分類，再合併。
-  - 合併後的題目會自動判斷「已改寫」（T25），之後仍可以手動修改。
-- **複製到另一類（並改寫描述）**：一題的內容同時談到兩類時（例如同時講影響和成本），按題目旁的「複製到另一類（並改寫描述）」→ 複製出一題（組別相同、分類預設另一類、標示已改寫）→ 再把兩題各自改寫成只講一個面向，兩類投票時就都有這個關注點（T24）。收集階段只能用在本組的題目，合併階段可以用在所有組。
+  - 合併題下方會條列所有原始題目「第 X 組：原始題目」（T32）。
+- **複製到另一類（並改寫描述）**：一題的內容同時談到兩類時（例如同時講影響和成本），按題目旁的「複製到另一類（並改寫描述）」→ 複製出一題（組別相同、分類預設另一類）→ 再把兩題各自改寫成只講一個面向，兩類投票時就都有這個關注點（T24）。收集階段只能用在本組的題目，合併階段可以用在所有組。
   - 合併後的題目不提供這個按鈕：要先「拆回」，再對其中一題使用。
 - **拆回**：合併後的題目旁邊有「拆回」按鈕，按下後恢復成原本的幾題。
 - **刪除**合併後的題目時，會詢問「拆回」（預設）或「連同原題一起刪除」。
@@ -113,6 +115,7 @@ flowchart LR
 - 每一段最多選 3 題（題數少於 3 時，最多等於題數），不必投滿。投票期間可以改票，以最後送出的為準。
 
 **主持人**
+- 主持人畫面的「全場輪流問答紀錄」任何階段都可以新增、修改、刪除提問（T37）。模擬資料場次的投票階段有「產生模擬投票」（T42）。
 - 結果階段可以「修改、刪除、代投」選票，每次調整都會留紀錄並在 XLSX 標示（T30）。
 - 切到投票階段就開始投票，切到下一個階段就結束；沒有另外的投票開關（T29）。主持人畫面可以匯出 JSON 和 XLSX（A3）。
 - 畫面上會顯示各類的投票人數和同名警示。
@@ -124,6 +127,7 @@ flowchart LR
 | 想做的事 | 步驟 |
 |---|---|
 | 開新場次 | `#/admin` → 「新場次」→ 選模板（或「用某場次的設定開新場次」）→ 系統產生 6 碼場次代碼 → 設定小幫手和主持人 PIN（各 6 位數字）→ 當天把可見性切到「進行中」 |
+| 建立模擬資料場次（v0.5） | 「新場次」勾選「加入模擬資料」（組數 ≥ 5）→ 有全場輪流問答 20 題、小組關注點 26 題；投票階段主持人可以「產生模擬投票」。**正式場次不要勾**（T42） |
 | 會後保存 | 匯出 JSON 和 XLSX → 把可見性切回「私人」→ JSON 另存到 Project 或 Confluence |
 | 對外 demo | 可見性切到「展示」（唯讀），把連結給對方；結束後切回「私人」 |
 | 刪除場次 | 「刪除」→ 系統先自動匯出 JSON → 再確認一次才刪除 |
@@ -223,12 +227,13 @@ flowchart LR
     config: { ...場次設定檔，見 B4... }
     phase: { index: number, type: "collect"|"merge"|"share"|"vote"|"results", category?: string }
     groupCount: number            # 1..8
+    mock?: true                   # v0.5，T42：模擬資料場次
     createdAt, updatedAt: serverTimestamp
   items/{itemId}:
     text: string (1..150)
     cat: string                   # config.categories[].key
     groups: { "1": true, "3": true }
-    rewritten: boolean
+    mock?: true, mockWeight?: number   # T42：模擬資料才有（rewritten 由 T31 取消，舊資料保留不顯示）
     status: "active" | "merged"
     mergedInto?: itemId           # 只有 status=merged 時才有
     sources?: { itemId: true }    # 合併產生的項目才有
@@ -242,6 +247,10 @@ flowchart LR
   voteLog/{logId}:                # T30：選票調整紀錄，只能新增、不能修改或刪除
     action: "edit"|"delete"|"add", cat, voterId, name, group
     before?: {v1,v2,v3}, after?: {v1,v2,v3}, by: uid, at: serverTimestamp
+  questions/{qid}:                 # v0.5，T37：全場輪流問答，不參與合併與投票
+    text: string (1..150), cat: string, group: number (1..8)
+    createdAt: serverTimestamp, createdBy: uid, updatedAt?, mock?: true
+    # 全場序號＝依 createdAt（同時間依 id）排序的名次，不存
   participants/{uid}:
     name: string, group: number, joinedAt: serverTimestamp
 
@@ -262,9 +271,10 @@ flowchart LR
   ],
   "groups": {"count": 5, "max": 8},
   "labels": {"item": "小組關注點", "collection": "建議關注點", "priority": "優先聚焦"},
-  "itemFields": {"rewritten": true, "maxLength": 150},
+  "itemFields": {"maxLength": 150},
   "voter": {"fields": ["name", "group"]},
   "phases": [
+    {"type": "qa",      "label": "全場輪流問答"},
     {"type": "collect", "label": "收集小組關注點"},
     {"type": "merge",   "label": "協力統整"},
     {"type": "share",   "label": "大組分享共創的建議關注點"},
@@ -279,7 +289,7 @@ flowchart LR
 ```
 驗證規則：分類的 key 不能重複；`phases` 裡的 category 必須存在；`groups.count` 介於 1～`max`，且 max ≤ 8；`maxPerVoter` 介於 1～10。驗證失敗時拒絕匯入，並列出所有錯誤。
 
-## B5. 安全規則（v0.1 定稿 2026/11/20；v0.4 新增 T30 主持人調整選票）
+## B5. 安全規則（v0.1 定稿 2026/11/20；v0.4 新增 T30；v0.5 新增 T37 問答、T42 模擬投票）
 
 ```json
 {
@@ -299,6 +309,9 @@ flowchart LR
           },
           "phase": {
             ".write": "auth != null && (auth.uid === 'OWNER_UID' || (root.child('sessions/'+$code+'/meta/visibility').val() === 'live' && root.child('secrets/'+$code+'/hostPin').exists() && root.child('access/'+$code+'/hosts/'+auth.uid+'/pin').val() === root.child('secrets/'+$code+'/hostPin').val()))"
+          },
+          "mock": {
+            ".validate": "newData.isBoolean()"
           }
         },
         "items": {
@@ -312,7 +325,7 @@ flowchart LR
         "votes": {
           "$cat": {
             "$uid": {
-              ".write": "auth != null && ((auth.uid === $uid && root.child('sessions/'+$code+'/meta/visibility').val() === 'live' && root.child('sessions/'+$code+'/meta/phase/type').val() === 'vote' && root.child('sessions/'+$code+'/meta/phase/category').val() === $cat) || (root.child('sessions/'+$code+'/meta/visibility').val() === 'live' && root.child('sessions/'+$code+'/meta/phase/type').val() === 'results' && root.child('secrets/'+$code+'/hostPin').exists() && root.child('access/'+$code+'/hosts/'+auth.uid+'/pin').val() === root.child('secrets/'+$code+'/hostPin').val()))",
+              ".write": "auth != null && ((auth.uid === $uid && root.child('sessions/'+$code+'/meta/visibility').val() === 'live' && root.child('sessions/'+$code+'/meta/phase/type').val() === 'vote' && root.child('sessions/'+$code+'/meta/phase/category').val() === $cat) || (root.child('sessions/'+$code+'/meta/visibility').val() === 'live' && root.child('sessions/'+$code+'/meta/phase/type').val() === 'results' && root.child('secrets/'+$code+'/hostPin').exists() && root.child('access/'+$code+'/hosts/'+auth.uid+'/pin').val() === root.child('secrets/'+$code+'/hostPin').val() || ($uid.beginsWith('mock-') && root.child('sessions/'+$code+'/meta/mock').val() === true && root.child('sessions/'+$code+'/meta/visibility').val() === 'live' && root.child('sessions/'+$code+'/meta/phase/type').val() === 'vote' && root.child('sessions/'+$code+'/meta/phase/category').val() === $cat && root.child('secrets/'+$code+'/hostPin').exists() && root.child('access/'+$code+'/hosts/'+auth.uid+'/pin').val() === root.child('secrets/'+$code+'/hostPin').val())))",
               ".validate": "newData.hasChildren(['name','group','ts'])",
               "v1": {
                 ".validate": "auth.uid === 'OWNER_UID' || (root.child('sessions/'+$code+'/items/'+newData.val()+'/status').val() === 'active' && root.child('sessions/'+$code+'/items/'+newData.val()+'/cat').val() === $cat)"
@@ -363,6 +376,21 @@ flowchart LR
               ".validate": "auth.uid === 'OWNER_UID' || newData.val() === now"
             }
           }
+        },
+        "questions": {
+          "$id": {
+            ".write": "auth != null && (auth.uid === 'OWNER_UID' || (root.child('sessions/'+$code+'/meta/visibility').val() === 'live' && root.child('secrets/'+$code+'/hostPin').exists() && root.child('access/'+$code+'/hosts/'+auth.uid+'/pin').val() === root.child('secrets/'+$code+'/hostPin').val()) || (root.child('sessions/'+$code+'/meta/visibility').val() === 'live' && root.child('sessions/'+$code+'/meta/phase/type').val() === 'qa' && root.child('secrets/'+$code+'/helperPin').exists() && root.child('access/'+$code+'/helpers/'+auth.uid+'/pin').val() === root.child('secrets/'+$code+'/helperPin').val() && (!data.exists() || data.child('group').val() === root.child('access/'+$code+'/helpers/'+auth.uid+'/group').val()) && (!newData.exists() || newData.child('group').val() === root.child('access/'+$code+'/helpers/'+auth.uid+'/group').val())))",
+            ".validate": "newData.hasChildren(['text','cat','group','createdAt'])",
+            "text": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 150"
+            },
+            "cat": {
+              ".validate": "newData.isString()"
+            },
+            "group": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 8"
+            }
+          }
         }
       }
     },
@@ -394,6 +422,7 @@ flowchart LR
 ```
 - `OWNER_UID` 在設定步驟 4 換成擁有者的 UID（T22）。
 - **v0.4（T30）**：主持人（PIN 正確）在**結果階段**可以寫入、刪除任何一張選票；選票仍要通過 v1～v3 的檢查（active、同類、不重複）。主持人修改時 `ts` 可以沿用原值，`hostEdited`、`editedAt` 只有主持人在結果階段（或擁有者）能寫。`voteLog` 只能由主持人在結果階段新增、`by` 必須是自己、`at` 必須是伺服器時間，寫入後不能修改或刪除。
+- **v0.5（T37、T42）**：`questions` 只有主持人（任何階段）和小幫手（只在 `qa` 階段、只限本組，`group` 必須等於自己的組別）能寫，欄位要有 text（1～150 字）、cat、group（1～8）、createdAt。`meta.mock` 只能是 boolean、只有擁有者能寫。選票另外允許：模擬資料場次（`meta.mock＝true`）的投票階段，主持人可以寫入或清除該類 `mock-` 開頭的選票，仍要通過 v1～v3 的檢查。
 - 已知的限制：「每段最多 min(3, n) 票」的 n 由前端檢查，規則只限制最多 3 票（v1～v3）。
 - 正確的 PIN 只會被寫在本人的 `access/{code}/...` 下，而這個路徑只有本人和擁有者能讀；`secrets` 一律不能讀取。
 - 正本是 `database.rules.json`；這裡的內容和它相同（只有 UID 換成 `OWNER_UID`）。已用 Firebase emulator 加上 `@firebase/rules-unit-testing` 驗證 B8 的全部權限案例（`tests/rules.test.js`）。
@@ -416,6 +445,12 @@ flowchart LR
 | `unmerge(items, id)` | | 恢復來源、刪除合併後的項目 | R6 |
 | `deleteItem(items, id, mode)` | mode：`unmerge`（預設）或 `cascade` | 要寫入的變更 | T20；`cascade` 連同所有來源（含來源的來源）一起刪除 |
 | `splitItem(items, id, categories)` | | 新項目 | T24（複製到另一類）；合併後的項目拒絕 |
+| `originalSources(items, id, onlyGroup)` | | 原始來源清單 | T32、T38、T39；合併的合併展開到最原始題目；onlyGroup 只留該組 |
+| `mergeLabel(item)`／`sourceLine(src)` | | 「合併（第 a、b 組）」／「第 X 組：原始題目」 | T34、T38 |
+| `orderQuestions(questions)`／`filterQuestions(list, groups)` | | 加上全場序號；依組別篩選（序號不變） | T37 |
+| `canHelperEditQuestion(phaseType, group, q)`／`validateQuestion(config, groupCount, q)` | | | T37 |
+| `mockSessionData(mock, config, groupCount, now)` | 模擬資料檔 | `{items, questions}` | T42；組數 < 5 丟出錯誤 |
+| `mockBallots(mock, config, items, cat)`／`mockWeightOf(items, id)` | | 26 張模擬票／抽樣權重 | T42；固定種子、加權不放回抽樣 |
 | `validateConfig(cfg)` | | `{ok, errors[]}` | B4 |
 | `toExportJson(session)`／`fromImportJson(json)` | | | B7 |
 | `nextPhase(config, items, index, dir)` | | 新的 phase | 某一類沒有 active 題目時，跳過該類的投票階段 |
@@ -429,18 +464,19 @@ flowchart LR
 
 ## B7. 匯出與匯入格式
 
-- **JSON**：`{ tool: "concern-board", schemaVersion: 1, exportedAt, session: { code, meta, items, votes, participants, voteLog } }`（`voteLog` 於 v0.4 加入，舊檔沒有時視為空）。**不包含** `access` 和 `secrets`。
+- **JSON**：`{ tool: "concern-board", schemaVersion: 1, exportedAt, session: { code, meta, items, votes, participants, voteLog, questions } }`（`voteLog` 於 v0.4、`questions` 於 v0.5 加入，舊檔沒有時視為空）。**不包含** `access` 和 `secrets`。
   - 匯入時，`schemaVersion` 比程式新就拒絕；比程式舊就經過 migrate 函式轉換（v1 還不需要）。
   - 匯入後一律設成 `visibility: "private"`；要覆蓋已存在的場次代碼時，先自動匯出原場次。
 - **XLSX**（檔名 `{title}_{code}_{yyyymmdd}.xlsx`）：
 
 | 工作表 | 欄位 |
 |---|---|
-| 建議關注點 | 分類、題目、組別、已改寫、票數、占比、名次、優先聚焦 |
+| 建議關注點 | 分類、題目、組別、票數、占比、名次、優先聚焦（v0.5 拿掉「已改寫」，T31） |
 | 合併紀錄 | 合併後題目、來源題目、來源組別 |
-| 投票明細 | 分類、姓名、組別、所投題目 1～3、時間、備註（T30：主持人修改／主持人代投） |
+| 投票明細 | 分類、姓名、組別、所投題目 1～3、時間、備註（T30：主持人修改／主持人代投；T42：模擬） |
 | 場次資訊 | 標題、代碼、模板、階段、匯出時間、投票人數 |
 | 選票調整紀錄（v0.4，T30） | 時間、動作（修改／刪除／代為投票）、分類、姓名、組別、調整前、調整後 |
+| 全場輪流問答紀錄（v0.5，T37） | 序號、組別、分類、題目、建立時間 |
 
 ## B8. 驗證方式
 
@@ -461,7 +497,7 @@ flowchart LR
 | G10 | 合併一題「實質影響」和一題「成本」 | canMerge 回傳錯誤，mergeItems 拒絕（T23） |
 | G11 | 把第 2 組的「實質影響」題目複製到另一類；另有一題合併後的項目 | 新項目：組別＝{2}、分類＝成本、rewritten＝true、文字相同、沒有 sources；合併後的項目不能使用（T24） |
 | G12 | M 由 A、B 合併；N 由 M、C 合併；刪除 N，mode＝cascade | N、M、A、B、C 全部刪除；mode＝unmerge 時 M、C 恢復 active（T20） |
-| G13 | 合併時選用 A 的原文字；另一次自己改寫 | 選用原文字：A、B 都沒改寫時 false，其中一題已改寫時 true；自己改寫：true（T25） |
+| G13 | （v0.5 由 A1 取代：已改寫移除，T31） | — |
 | G14 | 該類只有 2 題時選 3 題；選 0 題；選同一題兩次；選別類或已合併的題目 | validateBallot 全部拒絕；選 1～2 題通過（R1） |
 | G15 | 一個有合併、有投票的場次 | buildXlsxSheets 的四張表欄位與 B7 相同；合併紀錄每個來源一列；總票數 0 的類占比為「—」 |
 | G16 | 結果階段修改、刪除、代投；投票階段調整；改成已合併的題目；代投沒有姓名 | 結果階段的三種調整通過並產生紀錄；其他拒絕；XLSX 備註與調整紀錄正確（T30） |
@@ -476,6 +512,23 @@ flowchart LR
 - 讀取 `secrets`：一律失敗
 - 投票：非投票階段寫入失敗；第 4 票（v4）失敗；同一題投兩次失敗；投給別的分類的題目失敗
 - 主持人調整選票（T30）：結果階段可以修改、刪除、代投並寫紀錄；投票階段不行；小幫手、參與者不行；不能改成已合併或別類的題目；紀錄不能修改、刪除、冒名；參與者不能自己標示「主持人修改」
+
+**v0.5 驗收（需求文件第 7 節 A1～A12）**
+
+| # | 自動測試 | 瀏覽器／實機 |
+|---|---|---|
+| A1 已改寫移除 | golden「A1」 | 所有畫面、XLSX 沒有「已改寫」 |
+| A2 協力統整條列來源 | golden「A2、A3」 | 合併題完整條列 |
+| A3 大組分享只列該組 | golden「A2、A3」 | 點亮各組檢查 |
+| A4 組別按鈕 | — | 預設全隱藏、依序點亮、位置不跳動、重新整理回到全隱藏 |
+| A5 自動排版 | — | 1920×1080、26 題不捲動、字級 ≥ 18px |
+| A6 問答序號 | golden「A6」 | 篩選後序號仍為全場序號 |
+| A7 問答權限 | rules「A7」4 項；golden「A7（邏輯）」 | — |
+| A8 問答匯出 | golden「A8（邏輯）」 | XLSX、JSON 筆數與畫面一致 |
+| A9 collect 不帶問答 | — | 小幫手與投影只顯示小組關注點 |
+| A10 模擬資料與模擬投票 | golden「G17」「A10（邏輯）」；rules「A10」3 項 | 26 人、每人 3 票、★；正式場次沒有按鈕 |
+| A11 同組兩台裝置 | rules「A7…同組兩台裝置」 | 12/8 用兩台真實裝置確認 |
+| A12 回歸 | 全部 golden、rules；`tools/sim-voters.js`、`tools/sim-helpers.js` | 投票、改票、★、調整選票、列印清單 |
 
 **實機測試**：
 - 用 5 個分頁同時輸入
@@ -492,6 +545,7 @@ flowchart LR
 | v0.2 | 階段控制、合併、拆回、刪除合併項目（T20）、複製到另一類（T24） | G6、G7、G10～G13 通過；收集與合併的權限差異正確 |
 | v0.3 | 分段投票、改票、隱藏票數、結果並排、XLSX、QR code | G1～G5、G14、G15 通過；模擬 30 人投票的結果正確 |
 | v0.4 | 主持人調整選票（T30；含安全規則、B3 `voteLog`、B7 投票明細「備註」欄，需重新部署規則）、同名警示、刪除前自動備份、彩排種子資料、列印題目清單、連線燈號 | G16、G17 通過；T30 權限測試通過；12/4～12/8 彩排一次通過（含 iPhone、Android 實機掃 QR code） |
+| v0.5 | 全場輪流問答（U5、U7、U10）、取消已改寫（U1）、合併來源條列（U2、U3）、大組分享組別按鈕（U9）、投影自動排版（U4）、模擬資料與模擬投票（U8）；T31～T42；安全規則需重新部署 | A1～A12（見 B8「v0.5 驗收」）；12/8 建立正式場次前以模擬資料場次預演 |
 | v1.x | 設定檔編輯器、更多模板 | — |
 
 每個版本：開一個分支開發 → 自我驗證 → 提供 release note → Mike 確認後合併進 main 並部署。
