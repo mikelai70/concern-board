@@ -1068,7 +1068,8 @@ function viewScreen(code) {
   function qaCard(cfg, q, big) {
     const c = catOf(cfg, q.cat);
     return h('div', { class: `scr-card qa-card${big ? ' latest' : ''}`, style: { borderLeftColor: c ? c.color : '#888' } },
-      h('span', { class: 'qa-no' }, `#${q.seq}`), catChip(c), h('span', { class: 'qa-g' }, `第 ${q.group} 組`), h('div', { class: 'qa-text' }, q.text));
+      h('span', { class: 'qa-no' }, `#${q.seq}`), catChip(c), h('span', { class: 'qa-g' }, `第 ${q.group} 組`),
+      big ? h('div', { class: 'qa-text' }, q.text) : h('span', { class: 'qa-text inline' }, q.text));
   }
   const qrBox = h('div', { class: 'scr-qr' });
   qrBox.innerHTML = qrSvg(joinUrl(code)); // 只含場次網址，由內嵌套件產生（T26、T27）
@@ -1092,7 +1093,30 @@ function viewScreen(code) {
     grid.append(...cols);
     return grid;
   }
-  function paint() {
+  // ---- U4、T35：自動排版。每個 .fit 區塊排成 1～maxCols 欄，字級從 26px 往下縮到 18px；最小字級仍放不下才允許捲動 ----
+  const FONT_MAX = 26; const FONT_MIN = 18;
+  const fitBox = (maxCols, children) => { const b = h('div', { class: 'fit', 'data-max': maxCols }); b.append(...children); return b; };
+  function fit() {
+    const boxes = [...main.querySelectorAll('.fit')];
+    const fits = () => document.documentElement.scrollHeight <= window.innerHeight; // 整頁不需要捲動
+    const apply = (size, k) => {
+      main.style.setProperty('--fs', `${size}px`);
+      for (const b of boxes) b.style.gridTemplateColumns = `repeat(${Math.min(k, Number(b.dataset.max) || 1)}, minmax(0, 1fr))`;
+    };
+    if (!boxes.length) { main.style.setProperty('--fs', `${FONT_MAX}px`); return; }
+    for (let size = FONT_MAX; size >= FONT_MIN; size -= 1) {
+      for (let k = 1; k <= 3; k++) {
+        apply(size, k);
+        if (fits()) { main.dataset.fit = `${size}px×${k}`; return; }
+      }
+    }
+    apply(FONT_MIN, 3); main.dataset.fit = `${FONT_MIN}px×3（捲動）`;
+  }
+  window.addEventListener('resize', fit);
+  addCleanup(() => window.removeEventListener('resize', fit));
+  function paint() { paintInner(); fit(); }
+
+  function paintInner() {
     if (!last) return;
     const { meta } = last;
     const items = last.items || {};
@@ -1110,7 +1134,7 @@ function viewScreen(code) {
       const grid = columns(groups.map((g) => {
         const on = shareShown.has(g.group);
         return h('div', { class: `scr-col${on ? '' : ' off'}` }, h('h3', {}, `第 ${g.group} 組`),
-          on ? (g.items.length ? g.items.map((it) => shareCard(cfg, items, it, g.group)) : h('div', { class: 'scr-empty' }, '（尚無題目）')) : null);
+          on ? (g.items.length ? fitBox(1, g.items.map((it) => shareCard(cfg, items, it, g.group))) : h('div', { class: 'scr-empty' }, '（尚無題目）')) : null);
       }));
       main.replaceChildren(grid);
       return;
@@ -1124,7 +1148,7 @@ function viewScreen(code) {
       foot.textContent = `場次代碼 ${code}｜全場輪流問答共 ${all.length} 題${qaFilter.size ? `（顯示第 ${[...qaFilter].sort().join('、')} 組，${shown.length} 題）` : ''}`;
       main.replaceChildren(latest
         ? h('div', {}, h('div', { class: 'qa-latest-wrap' }, h('div', { class: 'qa-latest-label' }, '最新'), qaCard(cfg, latest, true)),
-          h('div', { class: 'scr-qa-list' }, shown.slice(0, -1).map((q) => qaCard(cfg, q, false))))
+          fitBox(3, shown.slice(0, -1).map((q) => qaCard(cfg, q, false))))
         : h('div', { class: 'scr-empty' }, '（還沒有提問）'));
       return;
     }
@@ -1138,7 +1162,7 @@ function viewScreen(code) {
         h('div', {},
           h('h3', { class: 'scr-vote-h', style: { background: c.color, color: c.textColor } }, `${c.label}（${list.length} 題）`),
           h('p', { class: 'scr-question' }, cfg.vote.question || ''),
-          h('div', { class: 'scr-vote-items' }, list.map((it) => card(cfg, it, true)))),
+          fitBox(3, list.map((it) => card(cfg, it, true)))),
         h('div', { class: 'scr-side' },
           h('div', { class: 'scr-count' }, h('span', { class: 'n' }, String(L.voterCount(votes[p.category]))), h('span', {}, '人已投票')),
           qrBox,
@@ -1151,11 +1175,11 @@ function viewScreen(code) {
         const rows = L.tally(items, votes[c.key], c.key, cfg.vote);
         return h('div', { class: 'scr-col' },
           h('h3', { style: { background: c.color, color: c.textColor } }, `${c.label}（${L.voterCount(votes[c.key])} 人投票）`),
-          rows.length ? rows.map((r) => h('div', { class: `scr-res${r.priority ? ' pri' : ''}`, style: { borderLeftColor: c.color } },
+          rows.length ? fitBox(1, rows.map((r) => h('div', { class: `scr-res${r.priority ? ' pri' : ''}`, style: { borderLeftColor: c.color } },
             h('span', { class: 'rank' }, String(r.rank)),
             h('span', { class: 'txt' }, r.text, h('span', { class: 'g' }, L.groupLabel(r.groups))),
             h('span', { class: 'num' }, pctNode(r.pct), h('small', {}, `（${r.votes} 票）`)),
-            r.priority ? h('span', { class: 'pri-tag' }, `★ ${(cfg.labels && cfg.labels.priority) || '優先聚焦'}`) : null))
+            r.priority ? h('span', { class: 'pri-tag' }, `★ ${(cfg.labels && cfg.labels.priority) || '優先聚焦'}`) : null)))
             : h('div', { class: 'scr-empty' }, '（沒有題目）'));
       })));
       return;
@@ -1165,14 +1189,13 @@ function viewScreen(code) {
     if (eff === 'group') {
       const groups = L.itemsByGroup(items, meta.groupCount);
       const grid = columns(groups.map((g) => h('div', { class: 'scr-col' }, h('h3', {}, `第 ${g.group} 組`),
-        g.items.length ? g.items.map((it) => card(cfg, it, false)) : h('div', { class: 'scr-empty' }, '（尚無題目）'))));
-      grid.style.gridTemplateColumns = `repeat(${Math.min(groups.length, 4)}, minmax(0, 1fr))`;
+        g.items.length ? fitBox(1, g.items.map((it) => card(cfg, it, false))) : h('div', { class: 'scr-empty' }, '（尚無題目）'))));
       main.replaceChildren(grid);
     } else {
       main.replaceChildren(columns(L.itemsByCategory(items, cfg.categories).map((g) => {
         const c = catOf(cfg, g.cat);
         return h('div', { class: 'scr-col' }, h('h3', { style: { background: c.color, color: c.textColor } }, `${c.label}（${g.items.length}）`),
-          g.items.length ? g.items.map((it) => card(cfg, it, true)) : h('div', { class: 'scr-empty' }, '（尚無題目）'));
+          g.items.length ? fitBox(3, g.items.map((it) => card(cfg, it, true))) : h('div', { class: 'scr-empty' }, '（尚無題目）'));
       })));
     }
   }
