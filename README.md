@@ -4,6 +4,7 @@
 
 - 規格：[docs/spec.md](docs/spec.md)（Part A 是使用說明）
 - 版本紀錄：[docs/release-notes.md](docs/release-notes.md)
+- 操作交接（給工作坊設計 package v0.9.9）：[docs/handover-v0.4.md](docs/handover-v0.4.md)
 - 正式網站：`https://mikelai70.github.io/concern-board/`
 
 ---

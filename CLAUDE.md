@@ -28,6 +28,7 @@ tools/                # dev.js（本機練習環境）、serve.js、sim-helpers.
 tests/rules.test.js   # 權限測試（emulator）
 docs/spec.md          # 規格
 docs/release-notes.md # 每個版本的 release note
+docs/handover-v0.4.md # 交接給工作坊設計 package v0.9.9 的操作文件；工具行為改變時一併更新
 ```
 
 ## 常用指令
