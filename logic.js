@@ -290,6 +290,37 @@ export function mergeItems(items, ids, text, opts = {}) {
   return { id, item, updates };
 }
 
+/**
+ * T32、T38：合併題目的原始來源（來源本身是合併題時，展開到最原始的題目）。
+ * 回傳 [{ id, text, groups, group }]，依組別、建立時間排序；group 是第一個組號（原始題目只屬於一組）。
+ * onlyGroup：只留屬於該組的原始題目（T39，大組分享依組別顯示時用）。
+ */
+export function originalSources(items, id, onlyGroup = null) {
+  const out = [];
+  const seen = new Set();
+  const walk = (x) => {
+    if (seen.has(x)) return;
+    seen.add(x);
+    const it = items[x];
+    if (!it) return;
+    if (it.sources) { Object.keys(it.sources).forEach(walk); return; }
+    out.push({ id: x, text: it.text, groups: it.groups || {}, group: groupKeys(it)[0] ?? null, createdAt: it.createdAt });
+  };
+  const root = items[id];
+  if (!root || !root.sources) return [];
+  Object.keys(root.sources).forEach(walk);
+  const list = onlyGroup === null ? out : out.filter((s) => s.groups && s.groups[String(onlyGroup)]);
+  return list.sort((a, b) => (a.group ?? 99) - (b.group ?? 99) || (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0) || a.id.localeCompare(b.id));
+}
+/** T34、T39：合併標籤，例如「合併（第 1、2、4、5 組）」；不是合併題時回傳空字串。 */
+export function mergeLabel(item) {
+  return item && item.sources ? `合併（${groupLabel(item.groups)}）` : '';
+}
+/** 來源條列的一行：「第 X 組：原始題目」 */
+export function sourceLine(src) {
+  return `${groupLabel(src.groups) || '（組別不明）'}：${src.text}`;
+}
+
 /** 拆回一層：來源恢復 active、移除 mergedInto；刪除合併後的項目。回傳 updates（被刪的值為 null）。 */
 export function unmerge(items, id, opts = {}) {
   const merged = items[id];

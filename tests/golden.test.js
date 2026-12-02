@@ -7,7 +7,7 @@ import {
   toExportJson, fromImportJson, nextPhase, dupNameWarnings, normalizeItemText,
   isValidPin, canHelperEdit, validateGroupCount, generateCode, isValidCode, isDuplicateName,
   canMerge, deleteItem, splitItem, helperActions, toPathUpdates, groupLabel,
-  validateBallot, ballotIds, voterCount, buildXlsxSheets, percentShares, pctText, planBallotAdjust, ballotNote, mockSessionData, orderQuestions, filterQuestions, canHelperEditQuestion, validateQuestion,
+  validateBallot, ballotIds, voterCount, buildXlsxSheets, percentShares, pctText, planBallotAdjust, ballotNote, mockSessionData, orderQuestions, filterQuestions, canHelperEditQuestion, validateQuestion, originalSources, mergeLabel, sourceLine, itemsByGroup,
 } from '../logic.js';
 
 const config = JSON.parse(readFileSync(new URL('../config/templates/prmc-workshop.json', import.meta.url), 'utf8'));
@@ -337,6 +337,26 @@ test('G17：模擬資料（T42）', () => {
   const active = Object.values(all).filter((it) => it.status === 'active');
   assert.equal(active.length, 18);
   assert.equal(active.filter((it) => it.cat === 'impact').length, 9);
+});
+
+test('A2、A3（邏輯）：合併來源條列（T32、T38、T39）', () => {
+  const mock = JSON.parse(readFileSync(new URL('../config/templates/prmc-workshop.mock.json', import.meta.url), 'utf8'));
+  let all = mockSessionData(mock, config, 5, 1000).items;
+  for (const m of mock.expectedMerges) all = { ...all, ...mergeItems(all, m.sources, m.text, { newId: m.id }).updates };
+  // A2：協力統整完整條列
+  assert.deepEqual(originalSources(all, 'M1').map(sourceLine), [
+    '第 1 組：每年有多少專案因臨時插件延期？', '第 2 組：臨時插件讓 RD 計畫延誤多久？',
+    '第 4 組：導入後 RD 計畫被打亂的次數能減少多少？', '第 5 組：不評估的話，專案延期的比例有多高？']);
+  // A3：M1 出現在第 1、2、4、5 組；第 2 組只條列 m06；標籤；計票只算 1 題
+  const cols = itemsByGroup(all, 5).map((g) => g.items.some((it) => it.id === 'M1'));
+  assert.deepEqual(cols, [true, true, false, true, true]);
+  assert.deepEqual(originalSources(all, 'M1', 2).map((s) => s.id), ['m06']);
+  assert.equal(mergeLabel(all.M1), '合併（第 1、2、4、5 組）');
+  assert.equal(tally(all, {}, 'impact', config.vote).filter((r) => r.id === 'M1').length, 1);
+  assert.equal(mergeLabel(all.m04), '');
+  // 合併的合併：展開到最原始的題目
+  const nested = { ...all, ...mergeItems(all, ['M1', 'm04'], '大合併', { newId: 'N1' }).updates };
+  assert.deepEqual(originalSources(nested, 'N1').map((s) => s.id), ['m01', 'm04', 'm06', 'm17', 'm22']);
 });
 
 test('A6：全場輪流問答序號（T37）', () => {

@@ -483,8 +483,9 @@ async function viewHelper(code) {
         selLabel.hidden = !acts.select; sel.checked = selected.has(id);
         splitBtn.hidden = !acts.split; unmergeBtn.hidden = !acts.unmerge; delBtn.hidden = !acts.delete;
         groupsEl.textContent = item ? L.groupLabel(item.groups) : L.groupLabel({ [group]: true });
-        const srcs = item && item.sources ? Object.keys(item.sources) : [];
-        sourcesEl.textContent = srcs.length ? `合併自：${srcs.map((s) => { const x = session.items[s]; return x ? `「${x.text}」（${L.groupLabel(x.groups)}）` : '（已刪除）'; }).join('、')}` : '';
+        // T32：合併題下方條列所有原始來源「第 X 組：原始題目」
+        const srcs = item && item.sources ? L.originalSources(session.items, id) : [];
+        sourcesEl.replaceChildren(...(srcs.length ? [h('strong', {}, L.mergeLabel(item)), h('ul', { class: 'srcs' }, srcs.map((x) => h('li', {}, L.sourceLine(x))))] : []));
         counter.textContent = `${[...ta.value].length}/${maxLen()}`;
         paintCat();
       },
@@ -918,6 +919,7 @@ function viewParticipant(code) {
   mount(h('div', { class: 'topbar' }, h('div', {}, h('h1', {}, `${role.name}（第 ${role.group} 組）`)), connDot()), body);
   let picked = null; // 目前勾選（null＝還沒動過，沿用已送出的選票）
   let pickedCat = null;
+  const expanded = new Set(); // 展開來源的合併題
   let note = null; // 送出結果訊息
   let last = null;
 
@@ -970,8 +972,15 @@ function viewParticipant(code) {
       h('div', { class: 'vote-list' }, list.map((it) => {
         const on = sel.includes(it.id);
         const full = !on && sel.length >= max;
-        return h('button', { class: `vote-item${on ? ' on' : ''}`, disabled: full, style: { borderLeftColor: c.color }, onclick: () => toggle(it.id) },
+        const btn = h('button', { class: `vote-item${on ? ' on' : ''}`, disabled: full, style: { borderLeftColor: c.color }, onclick: () => toggle(it.id) },
           h('span', { class: 'box' }, on ? '✓' : ''), h('span', { class: 'grow' }, it.text));
+        if (!it.sources) return btn;
+        // T38：手機顯示「合併 N 題」標籤，點開才展開來源（不影響勾選）
+        const srcs = L.originalSources(items, it.id);
+        const open = expanded.has(it.id);
+        return h('div', { class: 'vote-wrap' }, btn,
+          h('button', { class: 'vote-more', onclick: () => { if (open) expanded.delete(it.id); else expanded.add(it.id); paint(); } }, `合併 ${srcs.length} 題 ${open ? '▴' : '▾'}`),
+          open ? h('ul', { class: 'srcs vote-srcs' }, srcs.map((x) => h('li', {}, L.sourceLine(x)))) : null);
       })),
       note,
       h('div', { class: 'vote-bar' },
@@ -1021,7 +1030,12 @@ function viewScreen(code) {
   }
   /** 大組分享的題目卡（第 ③ 批補上合併標籤與該組原始題目） */
   function shareCard(cfg, items, it, group) {
-    return card(cfg, it, false);
+    // T39：第 X 組欄位的合併題，標籤列出所有來源組，下方只條列第 X 組的原始題目
+    if (!it.sources) return card(cfg, it, false);
+    const c = catOf(cfg, it.cat);
+    return h('div', { class: 'scr-card merged', style: { borderLeftColor: c ? c.color : '#888' } },
+      catChip(c), it.text, h('span', { class: 'mtag' }, L.mergeLabel(it)),
+      h('ul', { class: 'srcs' }, L.originalSources(items, it.id, group).map((s) => h('li', {}, L.sourceLine(s)))));
   }
   function qaCard(cfg, q, big) {
     const c = catOf(cfg, q.cat);
@@ -1033,8 +1047,15 @@ function viewScreen(code) {
 
   function card(cfg, it, showGroup) {
     const c = catOf(cfg, it.cat);
+    // T32、T38：合併題下方完整條列「第 X 組：原始題目」（協力統整等依分類的畫面）
+    if (it.sources && showGroup && last) {
+      return h('div', { class: 'scr-card merged', style: { borderLeftColor: c ? c.color : '#888' } },
+        it.text, h('span', { class: 'mtag' }, L.mergeLabel(it)),
+        h('ul', { class: 'srcs' }, L.originalSources(last.items || {}, it.id).map((s) => h('li', {}, L.sourceLine(s)))));
+    }
     return h('div', { class: 'scr-card', style: { borderLeftColor: c ? c.color : '#888' } },
       showGroup ? null : catChip(c), it.text,
+      it.sources && !showGroup ? h('span', { class: 'mtag' }, L.mergeLabel(it)) : null,
       showGroup ? h('span', { class: 'g' }, L.groupLabel(it.groups)) : null);
   }
   function columns(cols) {
