@@ -319,6 +319,34 @@ test('A7：參與者不能寫提問；提問欄位要齊全、字數 ≤ 150', a
   await assertFails(as('helper1').ref('sessions/LIVE01/questions/q1').set(question(1, { text: '字'.repeat(151) })));
 });
 
+// ---------- T42：模擬投票 ----------
+const VOTE_IMPACT = { index: 4, type: 'vote', category: 'impact' };
+const mockBallot = { name: '模擬-01', group: 1, v1: 'a1', v2: 'b2', ts: { '.sv': 'timestamp' } };
+async function setMock(flag) {
+  await env.withSecurityRulesDisabled((ctx) => ctx.database().ref('sessions/LIVE01/meta/mock').set(flag));
+}
+test('A10：模擬場次的投票階段，主持人可以寫入、清除 mock- 選票', async () => {
+  await seed({ phase: VOTE_IMPACT });
+  await setMock(true);
+  await assertSucceeds(as('host1').ref('sessions/LIVE01/votes/impact/mock-01').set(mockBallot));
+  await assertSucceeds(as('host1').ref('sessions/LIVE01/votes/impact').update({ 'mock-01': null, 'mock-02': { ...mockBallot, name: '模擬-02' } }));
+});
+test('A10：正式場次（沒有 mock 標記）主持人不能寫模擬票；mock- 以外的代號也不行', async () => {
+  await seed({ phase: VOTE_IMPACT });
+  await assertFails(as('host1').ref('sessions/LIVE01/votes/impact/mock-01').set(mockBallot));
+  await setMock(true);
+  await assertFails(as('host1').ref('sessions/LIVE01/votes/impact/p1').set(mockBallot));
+  await assertFails(as('host1').ref('sessions/LIVE01/votes/cost/mock-01').set({ ...mockBallot, v1: 'c1', v2: null }));
+});
+test('A10：模擬票仍要符合選票規則；小幫手、參與者不能寫模擬票', async () => {
+  await seed({ phase: VOTE_IMPACT });
+  await setMock(true);
+  await assertFails(as('host1').ref('sessions/LIVE01/votes/impact/mock-01').set({ ...mockBallot, v2: 'm1' }));
+  await assertFails(as('helper1').ref('sessions/LIVE01/votes/impact/mock-01').set(mockBallot));
+  await assertFails(as('p1').ref('sessions/LIVE01/votes/impact/mock-01').set(mockBallot));
+  await assertFails(as('host1').ref('sessions/LIVE01/meta/mock').set(false), '主持人不能改 mock 標記');
+});
+
 // ---------- 擁有者 ----------
 test('擁有者：可以建立、匯入（含舊選票）、刪除整個場次，設定 PIN 與可見性', async () => {
   const o = as(OWNER);

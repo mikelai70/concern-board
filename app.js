@@ -754,6 +754,33 @@ async function viewHost(code) {
     const e = await applyAdjust(cat, 'delete', { voterId });
     note.replaceChildren(e ? msg('err', e) : msg('ok', `已刪除「${b.name}」的選票，並留下紀錄。`));
   }
+  // ---- T42：模擬資料場次的「產生模擬投票」（只有 meta.mock 的場次、投票階段才出現） ----
+  let mockCache = null;
+  async function generateMockVotes() {
+    const s = last;
+    const cat = s.meta.phase.category;
+    const c = catOf(s.meta.config, cat);
+    const existing = Object.keys((s.votes || {})[cat] || {}).filter((k) => k.startsWith('mock-'));
+    if (existing.length && !confirm(`這一類已經有 ${existing.length} 張模擬票，要清掉重產嗎？`)) return;
+    try {
+      const tpl = TEMPLATES.find((t) => t.id === s.meta.templateId) || TEMPLATES[0];
+      mockCache = mockCache || await (await fetch(tpl.mock, { cache: 'no-store' })).json();
+      const ballots = L.mockBallots(mockCache, s.meta.config, s.items || {}, cat);
+      const u = {};
+      for (const k of existing) u[`votes/${cat}/${k}`] = null; // 先清掉這一類的模擬票
+      for (const b of ballots) u[`votes/${cat}/${b.voterId}`] = { name: b.name, group: b.group, ...b.ballot, ts: serverTimestamp() };
+      await update(ref(db, `sessions/${code}`), u);
+      note.replaceChildren(msg('ok', `已產生「${c.label}」的模擬投票：${ballots.length} 人、每人 ${L.ballotIds(ballots[0].ballot).length} 票。`));
+    } catch (e) { note.replaceChildren(msg('err', isPermissionDenied(e) ? '沒有權限產生模擬投票（只有模擬資料場次、投票階段可以）' : `產生失敗：${e.message}`)); }
+  }
+  function mockVotePanel(s) {
+    const cat = s.meta.phase.category;
+    const n = Object.keys((s.votes || {})[cat] || {}).filter((k) => k.startsWith('mock-')).length;
+    return h('div', { class: 'card mockpanel' }, h('h2', {}, '模擬投票（只有模擬資料場次有）'),
+      h('p', { class: 'sub' }, `替 26 位模擬投票人（模擬-01～模擬-26）對目前這一類的題目投票，每人 3 票；結果固定可以重現。再按一次會先清掉這一類的模擬票再重產。目前這一類有 ${n} 張模擬票。`),
+      h('button', { class: 'primary', onclick: generateMockVotes }, '產生模擬投票'));
+  }
+
   function ballotPanel(s) {
     const cfg = s.meta.config;
     const items = s.items || {};
@@ -816,6 +843,7 @@ async function viewHost(code) {
           h('thead', {}, h('tr', {}, cats.map((c) => h('th', { class: 'num' }, c.label)))),
           h('tbody', {}, h('tr', {}, cats.map((c) => h('td', { class: 'num' }, L.voterCount((s.votes || {})[c.key])))))),
         h('p', { class: 'sub' }, isResults ? '結果已在投影畫面公布。' : '投票期間只顯示人數，票數到結果階段才在投影畫面公布。')),
+      meta.mock && meta.phase.type === 'vote' ? mockVotePanel(s) : null,
       isResults ? ballotPanel(s) : null,
       h('div', { class: 'card' }, h('h2', {}, '匯出'), exportButtons(code, () => s)),
       h('div', { class: 'card' }, h('h2', {}, '各組題數'),

@@ -7,7 +7,7 @@ import {
   toExportJson, fromImportJson, nextPhase, dupNameWarnings, normalizeItemText,
   isValidPin, canHelperEdit, validateGroupCount, generateCode, isValidCode, isDuplicateName,
   canMerge, deleteItem, splitItem, helperActions, toPathUpdates, groupLabel,
-  validateBallot, ballotIds, voterCount, buildXlsxSheets, percentShares, pctText, planBallotAdjust, ballotNote, mockSessionData, orderQuestions, filterQuestions, canHelperEditQuestion, validateQuestion, originalSources, mergeLabel, sourceLine, itemsByGroup,
+  validateBallot, ballotIds, voterCount, buildXlsxSheets, percentShares, pctText, planBallotAdjust, ballotNote, mockSessionData, orderQuestions, filterQuestions, canHelperEditQuestion, validateQuestion, originalSources, mergeLabel, sourceLine, itemsByGroup, mockBallots, mockWeightOf,
 } from '../logic.js';
 
 const config = JSON.parse(readFileSync(new URL('../config/templates/prmc-workshop.json', import.meta.url), 'utf8'));
@@ -357,6 +357,30 @@ test('A2、A3（邏輯）：合併來源條列（T32、T38、T39）', () => {
   // 合併的合併：展開到最原始的題目
   const nested = { ...all, ...mergeItems(all, ['M1', 'm04'], '大合併', { newId: 'N1' }).updates };
   assert.deepEqual(originalSources(nested, 'N1').map((s) => s.id), ['m01', 'm04', 'm06', 'm17', 'm22']);
+});
+
+test('A10（邏輯）：產生模擬投票（T42）', () => {
+  const mock = JSON.parse(readFileSync(new URL('../config/templates/prmc-workshop.mock.json', import.meta.url), 'utf8'));
+  let all = mockSessionData(mock, config, 5, 1000).items;
+  for (const m of mock.expectedMerges) all = { ...all, ...mergeItems(all, m.sources, m.text, { newId: m.id }).updates };
+  assert.equal(mockWeightOf(all, 'M1'), 18, '合併題權重＝來源相加（5+5+4+4）');
+  for (const cat of ['impact', 'cost']) {
+    const b = mockBallots(mock, config, all, cat);
+    assert.equal(b.length, 26);
+    assert.deepEqual([1, 2, 3, 4, 5].map((g) => b.filter((x) => x.group === g).length), [5, 5, 6, 5, 5]);
+    assert.ok(b.every((x) => ballotIds(x.ballot).length === 3 && new Set(ballotIds(x.ballot)).size === 3), '每人 3 票、不重複');
+    assert.equal(b[0].voterId, 'mock-01');
+    assert.equal(b[25].name, '模擬-26');
+    assert.deepEqual(mockBallots(mock, config, all, cat), b, '固定種子，結果可以重現');
+  }
+  const votesOf = (cat) => Object.fromEntries(mockBallots(mock, config, all, cat).map((x) => [x.voterId, x.ballot]));
+  const impact = tally(all, votesOf('impact'), 'impact', config.vote);
+  const cost = tally(all, votesOf('cost'), 'cost', config.vote);
+  assert.equal(impact[0].id, 'M1', '實質影響 M1 最高');
+  assert.equal(impact[1].id, 'M3', '實質影響 M3 次之');
+  assert.equal(cost[0].id, 'M2', '成本 M2 最高');
+  assert.ok(impact.some((r) => r.priority) && cost.some((r) => r.priority));
+  assert.equal(ballotNote('mock-01', {}), '模擬');
 });
 
 test('A6：全場輪流問答序號（T37）', () => {

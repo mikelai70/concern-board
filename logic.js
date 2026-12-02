@@ -542,6 +542,53 @@ export function mockSessionData(mock, config, groupCount, now = 0) {
   return { items, questions };
 }
 
+/** 固定種子的亂數（mulberry32），讓模擬投票結果可以重現 */
+export function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** 模擬抽樣權重：原始題目用 mockWeight（沒有時 1）；合併題＝所有原始來源權重相加（T42） */
+export function mockWeightOf(items, id) {
+  const it = items[id];
+  if (!it) return 0;
+  if (!it.sources) return Number(it.mockWeight) || 1;
+  return originalSources(items, id).reduce((s, x) => s + (Number(items[x.id].mockWeight) || 1), 0);
+}
+/**
+ * T42：產生模擬投票。對 cat 這一類目前的 active 題目，產生 mock.groupSizes 加總人數（26）的選票：
+ * uid mock-01…、姓名「模擬-01」…、組別依 groupSizes 分配；每人 min(3, 題數) 票、不重複，依權重抽樣（不放回）。
+ * 種子＝mock.seed＋分類序號，結果可以重現。回傳 [{ voterId, name, group, ballot }]。
+ */
+export function mockBallots(mock, config, items, cat) {
+  const ids = entries(items).filter(([, it]) => isActive(it) && it.cat === cat).map(([id]) => id).sort();
+  const picks = maxVotes(config, items, cat);
+  const catIndex = config.categories.findIndex((c) => c.key === cat);
+  const rnd = seededRandom((Number(mock.seed) || 1) + catIndex * 7919);
+  const groups = [];
+  (mock.groupSizes || []).forEach((n, gi) => { for (let k = 0; k < n; k++) groups.push(gi + 1); });
+  return groups.map((group, i) => {
+    const pool = ids.map((id) => ({ id, w: mockWeightOf(items, id) }));
+    const chosen = [];
+    for (let k = 0; k < picks && pool.length; k++) {
+      const total = pool.reduce((s, x) => s + x.w, 0);
+      let r = rnd() * total;
+      let j = 0;
+      while (j < pool.length - 1 && r >= pool[j].w) { r -= pool[j].w; j++; }
+      chosen.push(pool[j].id);
+      pool.splice(j, 1);
+    }
+    const n = String(i + 1).padStart(2, '0');
+    const v = validateBallot(config, items, cat, chosen);
+    return { voterId: `mock-${n}`, name: `模擬-${n}`, group, ballot: v.ok ? v.ballot : {} };
+  });
+}
+
 // ---------- T37：全場輪流問答 ----------
 /** 依 createdAt（同時間依 id）排序，加上全場序號 seq（1 起算）。 */
 export function orderQuestions(questions) {

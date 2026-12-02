@@ -2,7 +2,7 @@
   "templateId": "prmc-workshop",
   "note": "模擬資料（假資料，T42）。建立場次時勾選「加入模擬資料」才會使用；正式場次不可勾選。來源：docs/concern-board_v0.5_交接需求.md 第 6 節。",
   "groupSizes": [5, 5, 6, 5, 5],
-  "seed": 20261211,
+  "seed": 20261216,
   "questions": [
     {"group": 1, "cat": "impact", "text": "不導入 PEL 評估，每年有多少專案因臨時插件延期？"},
     {"group": 1, "cat": "cost",   "text": "導入後每個 NPDP 專案要多花幾個人天？"},
