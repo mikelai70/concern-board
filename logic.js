@@ -179,6 +179,7 @@ export function planBallotAdjust(config, items, votes, phaseType, cat, action, o
 }
 /** 選票的備註（T30）：主持人代投／主持人修改／空字串 */
 export function ballotNote(voterId, ballot) {
+  if (String(voterId).startsWith('mock-')) return '模擬'; // T42
   if (!ballot || !ballot.hostEdited) return '';
   return String(voterId).startsWith('host-') ? '主持人代投' : '主持人修改';
 }
@@ -278,7 +279,6 @@ export function mergeItems(items, ids, text, opts = {}) {
     text: t.value,
     cat,
     groups,
-    rewritten: sources.some(([, it]) => it.rewritten) || !sources.some(([, it]) => it.text === t.value),
     status: 'active',
     sources: Object.fromEntries(uniq.map((s) => [s, true])),
     createdBy: opts.uid ?? null,
@@ -288,6 +288,37 @@ export function mergeItems(items, ids, text, opts = {}) {
   const updates = { [id]: item };
   for (const [sid, it] of sources) updates[sid] = { ...it, status: 'merged', mergedInto: id, updatedAt: now, updatedBy: opts.uid ?? null };
   return { id, item, updates };
+}
+
+/**
+ * T32、T38：合併題目的原始來源（來源本身是合併題時，展開到最原始的題目）。
+ * 回傳 [{ id, text, groups, group }]，依組別、建立時間排序；group 是第一個組號（原始題目只屬於一組）。
+ * onlyGroup：只留屬於該組的原始題目（T39，大組分享依組別顯示時用）。
+ */
+export function originalSources(items, id, onlyGroup = null) {
+  const out = [];
+  const seen = new Set();
+  const walk = (x) => {
+    if (seen.has(x)) return;
+    seen.add(x);
+    const it = items[x];
+    if (!it) return;
+    if (it.sources) { Object.keys(it.sources).forEach(walk); return; }
+    out.push({ id: x, text: it.text, groups: it.groups || {}, group: groupKeys(it)[0] ?? null, createdAt: it.createdAt });
+  };
+  const root = items[id];
+  if (!root || !root.sources) return [];
+  Object.keys(root.sources).forEach(walk);
+  const list = onlyGroup === null ? out : out.filter((s) => s.groups && s.groups[String(onlyGroup)]);
+  return list.sort((a, b) => (a.group ?? 99) - (b.group ?? 99) || (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0) || a.id.localeCompare(b.id));
+}
+/** T34、T39：合併標籤，例如「合併（第 1、2、4、5 組）」；不是合併題時回傳空字串。 */
+export function mergeLabel(item) {
+  return item && item.sources ? `合併（${groupLabel(item.groups)}）` : '';
+}
+/** 來源條列的一行：「第 X 組：原始題目」 */
+export function sourceLine(src) {
+  return `${groupLabel(src.groups) || '（組別不明）'}：${src.text}`;
 }
 
 /** 拆回一層：來源恢復 active、移除 mergedInto；刪除合併後的項目。回傳 updates（被刪的值為 null）。 */
@@ -328,7 +359,7 @@ export function deleteItem(items, id, mode = 'unmerge', opts = {}) {
 }
 
 /**
- * T24：複製到另一類（原名「分拆」）。複製出一個新項目：組別相同、分類為設定檔中的下一類、rewritten=true、文字沿用。
+ * T24：複製到另一類（原名「分拆」）。複製出一個新項目：組別相同、分類為設定檔中的下一類、文字沿用（T31：不再標示已改寫）。
  * 不記錄來源關係。opts：{ newId, uid, group, now }
  */
 export function splitItem(items, id, categories, opts = {}) {
@@ -341,7 +372,7 @@ export function splitItem(items, id, categories, opts = {}) {
   const cat = keys.length > 1 ? keys[(i + 1) % keys.length] : it.cat;
   const now = opts.now ?? null;
   const item = {
-    text: it.text, cat, groups: Object.fromEntries(groupKeys(it).map((g) => [String(g), true])), rewritten: true, status: 'active',
+    text: it.text, cat, groups: Object.fromEntries(groupKeys(it).map((g) => [String(g), true])), status: 'active',
     createdBy: opts.uid ?? null, createdGroup: opts.group ?? null, createdAt: now, updatedAt: now, updatedBy: opts.uid ?? null,
   };
   return { id: opts.newId, item };
@@ -386,7 +417,7 @@ export function validateConfig(cfg) {
   if (!Number.isInteger(count) || count < 1 || (Number.isInteger(max) && count > max)) errors.push('groups.count 必須介於 1～groups.max');
   const phases = Array.isArray(cfg.phases) ? cfg.phases : null;
   if (!phases || phases.length === 0) errors.push('phases 至少要有 1 個階段');
-  const types = ['collect', 'merge', 'share', 'vote', 'results'];
+  const types = ['qa', 'collect', 'merge', 'share', 'vote', 'results'];
   (phases || []).forEach((p, i) => {
     if (!p || !types.includes(p.type)) errors.push(`第 ${i + 1} 個階段的 type 不正確`);
     else if (p.type === 'vote' && !keys.has(p.category)) errors.push(`第 ${i + 1} 個階段的 category 不存在：${p.category}`);
@@ -434,6 +465,7 @@ export function toExportJson(session, exportedAt = Date.now()) {
       votes: session.votes || {},
       participants: session.participants || {},
       voteLog: session.voteLog || {},
+      questions: session.questions || {},
     },
   };
 }
@@ -470,6 +502,7 @@ export function fromImportJson(input) {
     votes: s.votes || {},
     participants: s.participants || {},
     voteLog: s.voteLog || {},
+    questions: s.questions || {},
   };
   return { ok: true, errors: [], session };
 }
@@ -482,24 +515,107 @@ export function exportFileName(title, code, date, ext) {
   return `${safe}_${code}_${ymd}.${ext}`;
 }
 
-// ---------- 彩排示範題目 ----------
+// ---------- T42：模擬資料 ----------
 /**
- * 依示範題目清單產生 items（id 為 rh01、rh02…）；組別超過 groupCount、分類不在設定檔中的題目略過。
+ * 依模擬資料檔（config/templates/prmc-workshop.mock.json）產生 { items, questions }。
+ * items 用檔案中的 id（m01…），帶 mock、mockWeight；questions 依序給 createdAt，讓全場序號和檔案順序一致。
+ * 組數必須 ≥ 模擬資料的組數（5），否則丟出錯誤。
  */
-export function rehearsalItems(list, config, groupCount, now = null) {
+export function mockSessionData(mock, config, groupCount, now = 0) {
+  const need = (mock.groupSizes || []).length;
+  if (groupCount < need) throw new Error(`模擬資料需要至少 ${need} 組（目前 ${groupCount} 組）`);
   const cats = new Set(config.categories.map((c) => c.key));
-  const out = {};
-  (list || []).forEach((x, i) => {
-    const g = Number(x.group);
-    if (!Number.isInteger(g) || g < 1 || g > groupCount || !cats.has(x.cat)) return;
-    const t = normalizeItemText(x.text, (config.itemFields && config.itemFields.maxLength) || 150);
-    if (!t.ok) return;
-    out[`rh${String(i + 1).padStart(2, '0')}`] = {
-      text: t.value, cat: x.cat, groups: { [String(g)]: true }, rewritten: Boolean(x.rewritten), status: 'active',
-      createdBy: 'rehearsal', createdGroup: g, createdAt: now === null ? null : now + i, updatedAt: now, updatedBy: 'rehearsal',
-    };
+  const maxLen = (config.itemFields && config.itemFields.maxLength) || 150;
+  const items = {};
+  (mock.items || []).forEach((x, i) => {
+    const t = normalizeItemText(x.text, maxLen);
+    if (!t.ok || !cats.has(x.cat)) throw new Error(`模擬題目 ${x.id} 不正確`);
+    items[x.id] = { text: t.value, cat: x.cat, groups: { [String(x.group)]: true }, status: 'active', mock: true, mockWeight: Number(x.weight) || 1,
+      createdBy: 'mock', createdGroup: Number(x.group), createdAt: now + i, updatedAt: now, updatedBy: 'mock' };
   });
-  return out;
+  const questions = {};
+  (mock.questions || []).forEach((x, i) => {
+    const t = normalizeItemText(x.text, maxLen);
+    if (!t.ok || !cats.has(x.cat)) throw new Error(`模擬提問第 ${i + 1} 題不正確`);
+    questions[`q${String(i + 1).padStart(2, '0')}`] = { text: t.value, cat: x.cat, group: Number(x.group), mock: true, createdBy: 'mock', createdAt: now + i };
+  });
+  return { items, questions };
+}
+
+/** 固定種子的亂數（mulberry32），讓模擬投票結果可以重現 */
+export function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** 模擬抽樣權重：原始題目用 mockWeight（沒有時 1）；合併題＝所有原始來源權重相加（T42） */
+export function mockWeightOf(items, id) {
+  const it = items[id];
+  if (!it) return 0;
+  if (!it.sources) return Number(it.mockWeight) || 1;
+  return originalSources(items, id).reduce((s, x) => s + (Number(items[x.id].mockWeight) || 1), 0);
+}
+/**
+ * T42：產生模擬投票。對 cat 這一類目前的 active 題目，產生 mock.groupSizes 加總人數（26）的選票：
+ * uid mock-01…、姓名「模擬-01」…、組別依 groupSizes 分配；每人 min(3, 題數) 票、不重複，依權重抽樣（不放回）。
+ * 種子＝mock.seed＋分類序號，結果可以重現。回傳 [{ voterId, name, group, ballot }]。
+ */
+export function mockBallots(mock, config, items, cat) {
+  const ids = entries(items).filter(([, it]) => isActive(it) && it.cat === cat).map(([id]) => id).sort();
+  const picks = maxVotes(config, items, cat);
+  const catIndex = config.categories.findIndex((c) => c.key === cat);
+  const rnd = seededRandom((Number(mock.seed) || 1) + catIndex * 7919);
+  const groups = [];
+  (mock.groupSizes || []).forEach((n, gi) => { for (let k = 0; k < n; k++) groups.push(gi + 1); });
+  return groups.map((group, i) => {
+    const pool = ids.map((id) => ({ id, w: mockWeightOf(items, id) }));
+    const chosen = [];
+    for (let k = 0; k < picks && pool.length; k++) {
+      const total = pool.reduce((s, x) => s + x.w, 0);
+      let r = rnd() * total;
+      let j = 0;
+      while (j < pool.length - 1 && r >= pool[j].w) { r -= pool[j].w; j++; }
+      chosen.push(pool[j].id);
+      pool.splice(j, 1);
+    }
+    const n = String(i + 1).padStart(2, '0');
+    const v = validateBallot(config, items, cat, chosen);
+    return { voterId: `mock-${n}`, name: `模擬-${n}`, group, ballot: v.ok ? v.ballot : {} };
+  });
+}
+
+// ---------- T37：全場輪流問答 ----------
+/** 依 createdAt（同時間依 id）排序，加上全場序號 seq（1 起算）。 */
+export function orderQuestions(questions) {
+  return entries(questions)
+    .map(([id, q]) => ({ id, ...q }))
+    .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0) || String(a.id).localeCompare(String(b.id)))
+    .map((q, i) => ({ ...q, seq: i + 1 }));
+}
+/** 依組別篩選（groups 為空或 null＝全部）；序號維持全場序號。 */
+export function filterQuestions(ordered, groups) {
+  if (!groups || groups.length === 0) return ordered;
+  const set = new Set(groups.map(Number));
+  return ordered.filter((q) => set.has(Number(q.group)));
+}
+/** 小幫手能不能新增、修改、刪除這一題提問：只在 qa 階段、只限本組（T37）。 */
+export function canHelperEditQuestion(phaseType, helperGroup, q) {
+  if (phaseType !== 'qa') return false;
+  return !q || Number(q.group) === Number(helperGroup);
+}
+/** 檢查一題提問；回傳 { ok, error, value }（value 為要寫入的欄位，不含時間）。 */
+export function validateQuestion(config, groupCount, { text, cat, group }) {
+  const t = normalizeItemText(text, (config.itemFields && config.itemFields.maxLength) || 150);
+  if (!t.ok) return { ok: false, error: t.error, value: null };
+  if (!config.categories.some((c) => c.key === cat)) return { ok: false, error: '請選分類', value: null };
+  const g = Number(group);
+  if (!Number.isInteger(g) || g < 1 || g > groupCount) return { ok: false, error: '請選組別', value: null };
+  return { ok: true, error: null, value: { text: t.value, cat, group: g } };
 }
 
 // ---------- B7：XLSX 的工作表 ----------
@@ -525,10 +641,10 @@ export function buildXlsxSheets(session, exportedAt = Date.now()) {
   const votes = session.votes || {};
   const textOf = (id) => (items[id] ? items[id].text : '（已刪除）');
 
-  const summary = [['分類', '題目', '組別', '已改寫', '票數', '占比', '名次', '優先聚焦']];
+  const summary = [['分類', '題目', '組別', '票數', '占比', '名次', '優先聚焦']];
   for (const c of cfg.categories) {
     for (const r of tally(items, votes[c.key], c.key, cfg.vote)) {
-      summary.push([c.label, r.text, groupLabel(r.groups), items[r.id].rewritten ? '是' : '否', r.votes, pctText(r.pct), r.rank, r.priority ? '是' : '']);
+      summary.push([c.label, r.text, groupLabel(r.groups), r.votes, pctText(r.pct), r.rank, r.priority ? '是' : '']);
     }
   }
 
@@ -568,12 +684,18 @@ export function buildXlsxSheets(session, exportedAt = Date.now()) {
     ...cfg.categories.map((c) => [`投票人數：${c.label}`, voterCount(votes[c.key])]),
     ['投票人數（不重複）', unique.size]];
 
+  // T37：全場輪流問答紀錄
+  const catLabel = (k) => (cfg.categories.find((c) => c.key === k) || {}).label || k;
+  const qaRows = [['序號', '組別', '分類', '題目', '建立時間']];
+  for (const q of orderQuestions(session.questions)) qaRows.push([q.seq, Number(q.group), catLabel(q.cat), q.text, formatTime(q.createdAt)]);
+
   return [
     { name: '建議關注點', rows: summary },
     { name: '合併紀錄', rows: merges },
     { name: '投票明細', rows: detail },
     { name: '場次資訊', rows: info },
     { name: '選票調整紀錄', rows: log },
+    { name: '全場輪流問答紀錄', rows: qaRows },
   ];
 }
 

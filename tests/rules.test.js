@@ -280,6 +280,73 @@ test('T30：參與者投票時不能自己標示「主持人修改」', async ()
   await assertSucceeds(as('p9').ref('sessions/LIVE01/votes/impact/p9').set({ name: 'X', group: 1, v1: 'a1', ts: now }));
 });
 
+// ---------- T37、U10：全場輪流問答 ----------
+const QA = { index: 0, type: 'qa' };
+const question = (group, extra) => ({ text: '提問', cat: 'impact', group, createdAt: { '.sv': 'timestamp' }, createdBy: 'x', ...extra });
+
+test('A7：小幫手在 qa 階段可以新增、修改、刪除本組提問；同組兩台裝置都可以（U10）', async () => {
+  await seed({ phase: QA });
+  await env.withSecurityRulesDisabled((ctx) => ctx.database().ref('access/LIVE01/helpers/helper1b').set({ pin: HELPER_PIN, group: 1 }));
+  const h = as('helper1');
+  await assertSucceeds(h.ref('sessions/LIVE01/questions/q1').set(question(1)));
+  await assertSucceeds(as('helper1b').ref('sessions/LIVE01/questions/q2').set(question(1)));
+  await assertSucceeds(as('helper1b').ref('sessions/LIVE01/questions/q1/text').set('第二台裝置修改'));
+  await assertSucceeds(h.ref('sessions/LIVE01/questions/q2').remove());
+});
+test('A7：小幫手不能改別組提問、不能把提問改成別組', async () => {
+  await seed({ phase: QA });
+  await env.withSecurityRulesDisabled((ctx) => ctx.database().ref('sessions/LIVE01/questions/q9').set({ text: '第二組', cat: 'cost', group: 2, createdAt: 1 }));
+  const h = as('helper1');
+  await assertFails(h.ref('sessions/LIVE01/questions/q9/text').set('改別組'));
+  await assertFails(h.ref('sessions/LIVE01/questions/q9').remove());
+  await assertFails(h.ref('sessions/LIVE01/questions/q3').set(question(2)));
+  await assertSucceeds(h.ref('sessions/LIVE01/questions/q4').set(question(1)));
+  await assertFails(h.ref('sessions/LIVE01/questions/q4/group').set(2));
+});
+test('A7：qa 以外的階段小幫手不能新增或修改；主持人在任何階段都可以', async () => {
+  await seed({ phase: { index: 1, type: 'collect' } });
+  await env.withSecurityRulesDisabled((ctx) => ctx.database().ref('sessions/LIVE01/questions/q1').set({ text: '原本', cat: 'impact', group: 1, createdAt: 1 }));
+  await assertFails(as('helper1').ref('sessions/LIVE01/questions/q2').set(question(1)));
+  await assertFails(as('helper1').ref('sessions/LIVE01/questions/q1/text').set('改'));
+  await assertSucceeds(as('host1').ref('sessions/LIVE01/questions/q1/text').set('主持人修改'));
+  await assertSucceeds(as('host1').ref('sessions/LIVE01/questions/q5').set(question(3)));
+  await assertSucceeds(as('host1').ref('sessions/LIVE01/questions/q1').remove());
+});
+test('A7：參與者不能寫提問；提問欄位要齊全、字數 ≤ 150', async () => {
+  await seed({ phase: QA });
+  await assertFails(as('p1').ref('sessions/LIVE01/questions/q1').set(question(1)));
+  await assertFails(as('helper1').ref('sessions/LIVE01/questions/q1').set({ text: '缺組別', cat: 'impact', createdAt: { '.sv': 'timestamp' } }));
+  await assertFails(as('helper1').ref('sessions/LIVE01/questions/q1').set(question(1, { text: '字'.repeat(151) })));
+});
+
+// ---------- T42：模擬投票 ----------
+const VOTE_IMPACT = { index: 4, type: 'vote', category: 'impact' };
+const mockBallot = { name: '模擬-01', group: 1, v1: 'a1', v2: 'b2', ts: { '.sv': 'timestamp' } };
+async function setMock(flag) {
+  await env.withSecurityRulesDisabled((ctx) => ctx.database().ref('sessions/LIVE01/meta/mock').set(flag));
+}
+test('A10：模擬場次的投票階段，主持人可以寫入、清除 mock- 選票', async () => {
+  await seed({ phase: VOTE_IMPACT });
+  await setMock(true);
+  await assertSucceeds(as('host1').ref('sessions/LIVE01/votes/impact/mock-01').set(mockBallot));
+  await assertSucceeds(as('host1').ref('sessions/LIVE01/votes/impact').update({ 'mock-01': null, 'mock-02': { ...mockBallot, name: '模擬-02' } }));
+});
+test('A10：正式場次（沒有 mock 標記）主持人不能寫模擬票；mock- 以外的代號也不行', async () => {
+  await seed({ phase: VOTE_IMPACT });
+  await assertFails(as('host1').ref('sessions/LIVE01/votes/impact/mock-01').set(mockBallot));
+  await setMock(true);
+  await assertFails(as('host1').ref('sessions/LIVE01/votes/impact/p1').set(mockBallot));
+  await assertFails(as('host1').ref('sessions/LIVE01/votes/cost/mock-01').set({ ...mockBallot, v1: 'c1', v2: null }));
+});
+test('A10：模擬票仍要符合選票規則；小幫手、參與者不能寫模擬票', async () => {
+  await seed({ phase: VOTE_IMPACT });
+  await setMock(true);
+  await assertFails(as('host1').ref('sessions/LIVE01/votes/impact/mock-01').set({ ...mockBallot, v2: 'm1' }));
+  await assertFails(as('helper1').ref('sessions/LIVE01/votes/impact/mock-01').set(mockBallot));
+  await assertFails(as('p1').ref('sessions/LIVE01/votes/impact/mock-01').set(mockBallot));
+  await assertFails(as('host1').ref('sessions/LIVE01/meta/mock').set(false), '主持人不能改 mock 標記');
+});
+
 // ---------- 擁有者 ----------
 test('擁有者：可以建立、匯入（含舊選票）、刪除整個場次，設定 PIN 與可見性', async () => {
   const o = as(OWNER);

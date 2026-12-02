@@ -18,7 +18,7 @@ async function helper(g) {
   const ids = [];
   for (let i = 0; i < PER; i++) {
     const id = push(ref(db, `sessions/${CODE}/items`)).key; ids.push(id);
-    await set(ref(db, `sessions/${CODE}/items/${id}`), { text: `第${g}組-題${i}-v0`, cat: i % 2 ? 'cost' : 'impact', groups: { [g]: true }, rewritten: false, status: 'active', createdBy: user.uid, createdGroup: g, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: user.uid });
+    await set(ref(db, `sessions/${CODE}/items/${id}`), { text: `第${g}組-題${i}-v0`, cat: i % 2 ? 'cost' : 'impact', groups: { [g]: true }, status: 'active', createdBy: user.uid, createdGroup: g, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: user.uid });
   }
   // 連續修改（模擬打字後自動存檔），不等待前一次完成
   const writes = [];
