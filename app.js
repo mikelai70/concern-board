@@ -22,7 +22,7 @@ export const FIREBASE_CONFIG = {
 };
 // 擁有者 UID（T22：權限以 database.rules.json 為準，這裡只用來決定畫面）
 const OWNER_UID = 'BkEeFSDkL9YW98rv5qxFTgG06Lu1';
-const TEMPLATES = [{ id: 'prmc-workshop', file: 'config/templates/prmc-workshop.json', rehearsal: 'config/templates/prmc-workshop.rehearsal.json' }];
+const TEMPLATES = [{ id: 'prmc-workshop', file: 'config/templates/prmc-workshop.json', mock: 'config/templates/prmc-workshop.mock.json' }];
 
 // 在本機（localhost）預覽時預設連到 emulator，不碰正式資料；網址加 ?prod 才連正式 Firebase。
 const params = new URLSearchParams(location.search);
@@ -301,7 +301,7 @@ async function viewHelper(code) {
   const group = Number(access.group);
   const itemsRef = () => ref(db, `sessions/${code}/items`);
 
-  const pending = store.get(pendingKey(code)) || {}; // { id: { text, cat, rewritten, isNew } }
+  const pending = store.get(pendingKey(code)) || {}; // { id: { text, cat, isNew } }
   const savePending = () => store.set(pendingKey(code), pending);
   const rows = new Map(); // id → row
   const timers = new Map();
@@ -320,8 +320,10 @@ async function viewHelper(code) {
   const clearBtn = h('button', { onclick: () => { selected.clear(); render(); } }, '取消勾選');
   const mergeBtn = h('button', { class: 'primary', onclick: () => openMergeDialog() }, '合併');
   const mergeBar = h('div', { class: 'mergebar row' }, mergeInfo, clearBtn, mergeBtn);
+  const itemsHead = h('div', { class: 'row' }, listHead, addBtn);
+  const qaBox = h('div');
   mount(h('div', { class: 'topbar' }, h('div', {}, title, sub), connDot()), banner, dialog,
-    h('div', { class: 'row' }, listHead, addBtn), mineBox, othersWrap, mergeBar);
+    qaBox, itemsHead, mineBox, othersWrap, mergeBar);
 
   const cfg = () => session.meta.config;
   const maxLen = () => (cfg().itemFields && cfg().itemFields.maxLength) || 150;
@@ -339,9 +341,9 @@ async function viewHelper(code) {
     const stamp = { updatedAt: serverTimestamp(), updatedBy: uid };
     const snapshot = JSON.stringify(d);
     const p = exists
-      ? update(ref(db, `sessions/${code}/items/${id}`), { text: t.value, cat: d.cat, rewritten: Boolean(d.rewritten), ...stamp })
+      ? update(ref(db, `sessions/${code}/items/${id}`), { text: t.value, cat: d.cat, ...stamp })
       : set(ref(db, `sessions/${code}/items/${id}`), {
-        text: t.value, cat: d.cat, groups: { [group]: true }, rewritten: Boolean(d.rewritten), status: 'active',
+        text: t.value, cat: d.cat, groups: { [group]: true }, status: 'active',
         createdBy: uid, createdGroup: group, createdAt: serverTimestamp(), ...stamp,
       });
     row && row.state('', connected ? '儲存中…' : '離線，恢復後自動送出');
@@ -438,7 +440,7 @@ async function viewHelper(code) {
   }
 
   // ---- 一題的編輯列 ----
-  const pick = (it) => (it ? { text: it.text, cat: it.cat, rewritten: Boolean(it.rewritten) } : { text: '', cat: '', rewritten: false });
+  const pick = (it) => (it ? { text: it.text, cat: it.cat } : { text: '', cat: '' });
   function makeRow(id) {
     const ta = h('textarea', { maxlength: maxLen(), placeholder: `輸入${(cfg().labels && cfg().labels.item) || '題目'}（必填，上限 ${maxLen()} 字）` });
     const counter = h('span', { class: 'sub' });
@@ -449,7 +451,6 @@ async function viewHelper(code) {
       const r = h('input', { type: 'radio', name: `cat-${id}`, value: c.key });
       return { c, r, label: h('label', { style: { borderColor: c.color } }, r, c.label) };
     });
-    const rw = h('input', { type: 'checkbox' });
     const groupsEl = h('span', { class: 'sub' });
     const sourcesEl = h('div', { class: 'sub sources' });
     const splitBtn = h('button', { title: '內容同時談到兩類時：複製一份到另一類，再把兩題各自改寫成只講一個面向（T24）', onclick: () => doSplit(id) }, '複製到另一類（並改寫描述）');
@@ -458,7 +459,6 @@ async function viewHelper(code) {
     const el = h('div', { class: 'item' }, h('div', { class: 'row' }, selLabel, h('span', { class: 'grow' })), ta,
       h('div', { class: 'meta' },
         h('span', { class: 'catpick row' }, radios.map((x) => x.label)),
-        cfg().itemFields && cfg().itemFields.rewritten ? h('label', {}, rw, ' 已改寫') : null,
         groupsEl, counter, stateEl),
       sourcesEl,
       h('div', { class: 'row actions' }, splitBtn, unmergeBtn, delBtn));
@@ -466,7 +466,6 @@ async function viewHelper(code) {
     const changed = () => { savePending(); counter.textContent = `${[...ta.value].length}/${maxLen()}`; schedule(id); paintCat(); };
     ta.addEventListener('input', () => { local().text = ta.value; changed(); });
     radios.forEach(({ c, r }) => r.addEventListener('change', () => { local().cat = c.key; changed(); }));
-    rw.addEventListener('change', () => { local().rewritten = rw.checked; changed(); });
     sel.addEventListener('change', () => { if (sel.checked) selected.add(id); else selected.delete(id); paintMergeBar(); });
     function paintCat() {
       const cur = (pending[id] && pending[id].cat) || (session.items && session.items[id] && session.items[id].cat);
@@ -480,7 +479,6 @@ async function viewHelper(code) {
         const v = pending[id] || pick(item);
         if (document.activeElement !== ta && ta.value !== (v.text || '')) ta.value = v.text || '';
         radios.forEach(({ c, r }) => { r.checked = v.cat === c.key; r.disabled = !acts.edit; });
-        rw.checked = Boolean(v.rewritten); rw.disabled = !acts.edit;
         ta.readOnly = !acts.edit;
         selLabel.hidden = !acts.select; sel.checked = selected.has(id);
         splitBtn.hidden = !acts.split; unmergeBtn.hidden = !acts.unmerge; delBtn.hidden = !acts.delete;
@@ -496,7 +494,7 @@ async function viewHelper(code) {
 
   addBtn.addEventListener('click', () => {
     const id = push(itemsRef()).key;
-    pending[id] = { text: '', cat: '', rewritten: false, isNew: true };
+    pending[id] = { text: '', cat: '', isNew: true };
     savePending();
     render();
     const r = rows.get(id); if (r) { r.focus(); r.state('', '輸入後自動儲存'); }
@@ -527,6 +525,78 @@ async function viewHelper(code) {
     clearBtn.hidden = n === 0;
   }
 
+  // ---- U5：全場輪流問答（只在 qa 階段，T37、T41） ----
+  const qa = (() => {
+    let cat = null;
+    const err = h('div');
+    const input = h('input', { type: 'text', maxlength: 150, placeholder: '輸入提問，按 Enter 送出（上限 150 字）', class: 'qa-input' });
+    const catBtns = h('div', { class: 'row qa-cats' });
+    const send = h('button', { class: 'primary' }, '送出');
+    const list = h('div');
+    const rowsQ = new Map();
+    const box = h('div', { class: 'card' },
+      h('h2', {}, `第 ${group} 組：全場輪流問答`),
+      h('p', { class: 'sub' }, '每聽到一個提問就輸入一題；投影畫面會依全場序號顯示。只能修改、刪除本組的提問。'),
+      catBtns, h('div', { class: 'row' }, h('div', { class: 'grow' }, input), send), err,
+      h('h2', {}, '本組已送出的提問'), list);
+    const paintCats = () => {
+      catBtns.replaceChildren(...cfg().categories.map((c) => h('button', {
+        class: `qa-cat${cat === c.key ? ' on' : ''}`, style: cat === c.key ? { background: c.color, color: c.textColor, borderColor: c.color } : { borderColor: c.color },
+        onclick: () => { cat = c.key; paintCats(); input.focus(); },
+      }, c.label)));
+    };
+    async function submit() {
+      const v = L.validateQuestion(cfg(), session.meta.groupCount, { text: input.value, cat, group });
+      if (!v.ok) { err.replaceChildren(msg('err', v.error)); return; }
+      err.replaceChildren();
+      const text = input.value; input.value = ''; input.focus();
+      try {
+        await set(push(ref(db, `sessions/${code}/questions`)), { ...v.value, createdAt: serverTimestamp(), createdBy: uid });
+      } catch (e) { input.value = text; err.replaceChildren(msg('err', `送出失敗：${denied(e)}`)); }
+    }
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); } });
+    send.onclick = submit;
+    function makeQRow(id) {
+      const seqEl = h('span', { class: 'qa-seq' });
+      const chip = h('span');
+      const t = h('input', { type: 'text', maxlength: 150 });
+      const state = h('span', { class: 'state' });
+      const save = async () => {
+        const q = (session.questions || {})[id];
+        if (!q || t.value.trim() === q.text) return;
+        const v = L.validateQuestion(cfg(), session.meta.groupCount, { text: t.value, cat: q.cat, group: q.group });
+        if (!v.ok) { state.className = 'state err'; state.textContent = v.error; return; }
+        try { await update(ref(db, `sessions/${code}/questions/${id}`), { text: v.value.text, updatedAt: serverTimestamp() }); state.className = 'state ok'; state.textContent = '已儲存'; }
+        catch (e) { state.className = 'state err'; state.textContent = denied(e); }
+      };
+      t.addEventListener('blur', save);
+      t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); t.blur(); } });
+      const del = h('button', { class: 'danger', onclick: async () => {
+        const q = (session.questions || {})[id];
+        if (!q || !confirm(`刪除這一題提問？\n\n${q.text}`)) return;
+        try { await set(ref(db, `sessions/${code}/questions/${id}`), null); } catch (e) { alert(denied(e)); }
+      } }, '刪除');
+      const el = h('div', { class: 'row qa-row' }, seqEl, chip, h('div', { class: 'grow' }, t), state, del);
+      return { el, update(q) {
+        seqEl.textContent = `#${q.seq}`;
+        chip.replaceChildren(catChip(catOf(cfg(), q.cat)));
+        if (document.activeElement !== t) t.value = q.text;
+        el.style.borderLeftColor = (catOf(cfg(), q.cat) || {}).color || 'var(--line)';
+      } };
+    }
+    return {
+      box,
+      render() {
+        const mine = L.filterQuestions(L.orderQuestions(session.questions), [group]);
+        if (cat === null) cat = mine.length ? mine[mine.length - 1].cat : cfg().categories[0].key; // 預設＝上一題的分類
+        paintCats();
+        const els = mine.map((q) => { let r = rowsQ.get(q.id); if (!r) { r = makeQRow(q.id); rowsQ.set(q.id, r); } r.update(q); return r.el; });
+        for (const [id, r] of rowsQ) if (!mine.some((q) => q.id === id)) { r.el.remove(); rowsQ.delete(id); }
+        placeInOrder(list, els.length ? els : [h('p', { class: 'sub' }, '還沒有提問。')]);
+      },
+    };
+  })();
+
   function render() {
     if (!session) return;
     const { meta } = session;
@@ -535,6 +605,16 @@ async function viewHelper(code) {
     const live = meta.visibility === 'live';
     title.textContent = meta.title;
     sub.textContent = `第 ${group} 組小幫手｜${phaseLabel(meta)}`;
+    const isQa = type === 'qa';
+    for (const el of [itemsHead, mineBox, othersWrap]) el.hidden = isQa;
+    if (isQa) {
+      banner.replaceChildren(...[!live ? msg('warn', '場次目前不是「進行中」，無法寫入。') : null].filter(Boolean));
+      if (!qaBox.contains(qa.box)) qaBox.replaceChildren(qa.box);
+      qa.render();
+      mergeBar.hidden = true;
+      return;
+    }
+    qaBox.replaceChildren();
     banner.replaceChildren(...[
       type === 'merge' ? msg('info', '合併階段：可以修改、合併、拆回、複製到另一類所有組的題目。分類寫錯時先改分類，同一分類的題目才能合併。') : null,
       type !== 'collect' && type !== 'merge' ? msg('info', '目前階段不能編輯題目。') : null,
@@ -578,7 +658,7 @@ async function viewHelper(code) {
     const others = L.itemsByGroup(items, meta.groupCount).filter((g) => g.group !== group);
     othersBox.replaceChildren(...others.map((g) => h('div', {}, h('h2', {}, `第 ${g.group} 組`),
       g.items.length ? g.items.map((it) => h('div', { class: 'item', style: { borderLeftColor: (catOf(meta.config, it.cat) || {}).color } },
-        it.text, h('div', { class: 'meta' }, catChip(catOf(meta.config, it.cat)), it.rewritten ? h('span', { class: 'sub' }, '已改寫') : null)))
+        it.text, h('div', { class: 'meta' }, catChip(catOf(meta.config, it.cat)))))
         : h('p', { class: 'sub' }, '（無）'))));
     paintMergeBar();
   }
@@ -599,7 +679,8 @@ async function viewHost(code) {
   try { access = (await get(ref(db, `access/${code}/hosts/${uid}`))).val(); } catch { access = store.get(roleKey(code)); }
   if (!access) { location.hash = `#/s/${code}`; return; }
   const body = h('div'); const note = h('div'); const dialog = h('div');
-  mount(h('div', { class: 'topbar' }, h('div', {}, h('h1', {}, '主持人'), h('p', { class: 'sub' }, `場次代碼 ${code}`)), connDot()), note, dialog, body);
+  const qaPanel = hostQaPanel(code, uid);
+  mount(h('div', { class: 'topbar' }, h('div', {}, h('h1', {}, '主持人'), h('p', { class: 'sub' }, `場次代碼 ${code}`)), connDot()), note, dialog, body, qaPanel.el);
   let last = null;
 
   async function go(phase, label) {
@@ -700,6 +781,7 @@ async function viewHost(code) {
 
   watchSession(code, (s) => {
     last = s;
+    qaPanel.render(s);
     const { meta } = s;
     const items = s.items || {};
     const cfg = meta.config;
@@ -745,6 +827,67 @@ async function viewHost(code) {
       h('div', { class: 'card' }, h('h2', {}, '參與者'),
         h('p', {}, `已加入 ${Object.keys(s.participants || {}).length} 人`))].filter(Boolean));
   }, (kind) => sessionError(code, kind));
+}
+
+/** 主持人畫面的「全場輪流問答紀錄」：任何階段都可以新增、修改、刪除任何提問（T37）。輸入框不隨資料重畫，避免打斷輸入。 */
+function hostQaPanel(code, uid) {
+  let s = null;
+  const rows = new Map();
+  const list = h('div');
+  const err = h('div');
+  const newText = h('input', { type: 'text', maxlength: 150, placeholder: '新增提問（上限 150 字）' });
+  const newCat = h('select', {});
+  const newGroup = h('select', {});
+  const count = h('span', { class: 'sub' });
+  const el = h('details', { class: 'card' }, h('summary', {}, h('strong', {}, '全場輪流問答紀錄 '), count),
+    h('p', { class: 'sub' }, '主持人在任何階段都可以新增、修改、刪除提問；小幫手只能在「全場輪流問答」階段改本組的。收集階段之後，投影與小幫手畫面不再顯示這些提問，但會保留在匯出檔。'),
+    h('div', { class: 'row' }, newGroup, newCat, h('div', { class: 'grow' }, newText),
+      h('button', { class: 'primary', onclick: async () => {
+        const v = L.validateQuestion(s.meta.config, s.meta.groupCount, { text: newText.value, cat: newCat.value, group: newGroup.value });
+        if (!v.ok) { err.replaceChildren(msg('err', v.error)); return; }
+        try { await set(push(ref(db, `sessions/${code}/questions`)), { ...v.value, createdAt: serverTimestamp(), createdBy: uid }); newText.value = ''; err.replaceChildren(); }
+        catch (e) { err.replaceChildren(msg('err', isPermissionDenied(e) ? '沒有權限（PIN 可能已更換）' : e.message)); }
+      } }, '新增')), err, list);
+  function makeRow(id) {
+    const seq = h('span', { class: 'qa-seq' });
+    const g = h('select', {});
+    const c = h('select', {});
+    const t = h('input', { type: 'text', maxlength: 150 });
+    const state = h('span', { class: 'state' });
+    const save = h('button', { onclick: async () => {
+      const v = L.validateQuestion(s.meta.config, s.meta.groupCount, { text: t.value, cat: c.value, group: g.value });
+      if (!v.ok) { state.className = 'state err'; state.textContent = v.error; return; }
+      try { await update(ref(db, `sessions/${code}/questions/${id}`), { ...v.value, updatedAt: serverTimestamp() }); state.className = 'state ok'; state.textContent = '已儲存'; }
+      catch (e) { state.className = 'state err'; state.textContent = isPermissionDenied(e) ? '沒有權限' : e.message; }
+    } }, '儲存');
+    const del = h('button', { class: 'danger', onclick: async () => {
+      const q = (s.questions || {})[id];
+      if (!q || !confirm(`刪除第 ${seq.textContent} 題提問？\n\n${q.text}`)) return;
+      try { await set(ref(db, `sessions/${code}/questions/${id}`), null); } catch (e) { alert(e.message); }
+    } }, '刪除');
+    const row = h('div', { class: 'row qa-row' }, seq, g, c, h('div', { class: 'grow' }, t), state, save, del);
+    return { el: row, update(q) {
+      seq.textContent = `#${q.seq}`;
+      if (document.activeElement !== g) { g.replaceChildren(...groupOptions(s.meta.groupCount)); g.value = q.group; }
+      if (document.activeElement !== c) { c.replaceChildren(...catOptions(s.meta.config)); c.value = q.cat; }
+      if (document.activeElement !== t && !t.dataset.dirty) t.value = q.text;
+      row.style.borderLeftColor = (catOf(s.meta.config, q.cat) || {}).color || 'var(--line)';
+    } };
+  }
+  const groupOptions = (n) => Array.from({ length: n }, (_, i) => h('option', { value: i + 1 }, `第 ${i + 1} 組`));
+  const catOptions = (cfg) => cfg.categories.map((x) => h('option', { value: x.key }, x.label));
+  return {
+    el,
+    render(session) {
+      s = session;
+      if (!newGroup.options.length) { newGroup.replaceChildren(...groupOptions(s.meta.groupCount)); newCat.replaceChildren(...catOptions(s.meta.config)); }
+      const all = L.orderQuestions(s.questions);
+      count.textContent = `（${all.length} 題）`;
+      const els = all.map((q) => { let r = rows.get(q.id); if (!r) { r = makeRow(q.id); rows.set(q.id, r); } r.update(q); return r.el; });
+      for (const [id, r] of rows) if (!all.some((q) => q.id === id)) { r.el.remove(); rows.delete(id); }
+      placeInOrder(list, els.length ? els : [h('p', { class: 'sub' }, '還沒有提問。')]);
+    },
+  };
 }
 
 // ---------- 列印題目清單（A9 紙本備案） ----------
@@ -863,6 +1006,23 @@ function viewScreen(code) {
     h('button', { 'data-mode': k, onclick: () => { mode = k; paint(); } }, v)));
   const main = h('div'); const foot = h('div', { class: 'scr-foot' });
   mount(h('div', { class: 'scr-head' }, h('div', {}, title, phase), h('div', { class: 'scr-right' }, tools, connDot())), main, foot);
+  // 投影頁本身的組別按鈕（T40：只存在這個頁面、不同步、不存檔）
+  const qaFilter = new Set();
+  const groupBar = h('div', { class: 'scr-groupbar' });
+  main.before(groupBar);
+  function paintGroupBar(groupCount, selected, onChange, withAll) {
+    const btns = [];
+    if (withAll) btns.push(h('button', { class: selected.size === 0 ? 'on' : '', onclick: () => { selected.clear(); onChange(); } }, '全部'));
+    for (let g = 1; g <= groupCount; g++) {
+      btns.push(h('button', { class: selected.has(g) ? 'on' : '', onclick: () => { if (selected.has(g)) selected.delete(g); else selected.add(g); onChange(); } }, `第 ${g} 組`));
+    }
+    groupBar.replaceChildren(...btns);
+  }
+  function qaCard(cfg, q, big) {
+    const c = catOf(cfg, q.cat);
+    return h('div', { class: `scr-card qa-card${big ? ' latest' : ''}`, style: { borderLeftColor: c ? c.color : '#888' } },
+      h('span', { class: 'qa-no' }, `#${q.seq}`), catChip(c), h('span', { class: 'qa-g' }, `第 ${q.group} 組`), h('div', { class: 'qa-text' }, q.text));
+  }
   const qrBox = h('div', { class: 'scr-qr' });
   qrBox.innerHTML = qrSvg(joinUrl(code)); // 只含場次網址，由內嵌套件產生（T26、T27）
 
@@ -887,7 +1047,21 @@ function viewScreen(code) {
     const p = meta.phase || {};
     title.textContent = meta.title;
     phase.textContent = phaseLabel(meta);
-    tools.hidden = p.type === 'vote' || p.type === 'results';
+    tools.hidden = p.type === 'vote' || p.type === 'results' || p.type === 'qa';
+    groupBar.hidden = p.type !== 'qa';
+
+    if (p.type === 'qa') { // U5：累積清單、最新一題放大（T37）；collect 起不再顯示（T41）
+      const all = L.orderQuestions(last.questions);
+      const shown = L.filterQuestions(all, [...qaFilter]);
+      paintGroupBar(meta.groupCount, qaFilter, paint, true);
+      const latest = shown[shown.length - 1];
+      foot.textContent = `場次代碼 ${code}｜全場輪流問答共 ${all.length} 題${qaFilter.size ? `（顯示第 ${[...qaFilter].sort().join('、')} 組，${shown.length} 題）` : ''}`;
+      main.replaceChildren(latest
+        ? h('div', {}, h('div', { class: 'qa-latest-wrap' }, h('div', { class: 'qa-latest-label' }, '最新'), qaCard(cfg, latest, true)),
+          h('div', { class: 'scr-qa-list' }, shown.slice(0, -1).map((q) => qaCard(cfg, q, false))))
+        : h('div', { class: 'scr-empty' }, '（還沒有提問）'));
+      return;
+    }
     const total = Object.values(items).filter((it) => it.status === 'active').length;
     foot.textContent = `場次代碼 ${code}｜共 ${total} 題`;
 
@@ -965,7 +1139,7 @@ function viewAdmin() {
   const nSource = h('select', {});
   const nGroups = h('input', { type: 'number', min: 1, max: 8, value: 5 });
   const nBtn = h('button', { class: 'primary' }, '建立場次');
-  const nRehearsal = h('input', { type: 'checkbox' });
+  const nMock = h('input', { type: 'checkbox' });
   function fillSources() {
     const cur = nSource.value;
     nSource.replaceChildren(...TEMPLATES.map((t) => h('option', { value: `tpl:${t.id}` }, `模板：${t.id}`)),
@@ -992,20 +1166,22 @@ function viewAdmin() {
       let code;
       do { code = L.generateCode(); } while (sessions[code]);
       config.groups = { ...config.groups, count: Number(nGroups.value) };
-      // 彩排示範題目（假資料）
-      let items = null;
+      // T42：模擬資料（假資料；正式場次不可勾選）
+      let data = null;
       const tpl = TEMPLATES.find((t) => t.id === config.templateId);
-      if (nRehearsal.checked) {
-        if (!tpl || !tpl.rehearsal) throw new Error('這個模板沒有彩排示範題目');
-        const list = (await (await fetch(tpl.rehearsal, { cache: 'no-store' })).json()).items;
-        items = L.rehearsalItems(list, config, Number(nGroups.value), Date.now());
+      const isMock = nMock.checked;
+      if (isMock) {
+        if (!tpl || !tpl.mock) throw new Error('這個模板沒有模擬資料');
+        const mock = await (await fetch(tpl.mock, { cache: 'no-store' })).json();
+        data = L.mockSessionData(mock, config, Number(nGroups.value), Date.now());
       }
       await set(ref(db, `sessions/${code}`), { meta: {
-        title: nTitle.value.trim() || (nRehearsal.checked ? `彩排：${config.title}` : config.title), visibility: 'private', templateId: config.templateId || 'custom', schemaVersion: L.SCHEMA_VERSION,
+        title: nTitle.value.trim() || (isMock ? `模擬：${config.title}` : config.title), visibility: 'private', templateId: config.templateId || 'custom', schemaVersion: L.SCHEMA_VERSION,
         config, phase: L.phaseAt(config, 0), groupCount: Number(nGroups.value), createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-      }, ...(items ? { items } : {}) });
-      nTitle.value = ''; nRehearsal.checked = false;
-      out.replaceChildren(msg('ok', `已建立場次 ${code}${items ? `（含 ${Object.keys(items).length} 題彩排示範題目）` : ''}。下一步：設定小幫手和主持人 PIN。`));
+        ...(isMock ? { mock: true } : {}),
+      }, ...(data || {}) });
+      nTitle.value = ''; nMock.checked = false;
+      out.replaceChildren(msg('ok', `已建立場次 ${code}${data ? `（模擬資料：全場輪流問答 ${Object.keys(data.questions).length} 題、小組關注點 ${Object.keys(data.items).length} 題）` : ''}。下一步：設定小幫手和主持人 PIN。`));
     } catch (e) { out.replaceChildren(msg('err', `建立失敗：${e.message}`)); } finally { nBtn.disabled = false; }
   };
 
@@ -1131,7 +1307,7 @@ function viewAdmin() {
       h('label', { class: 'field' }, h('span', {}, '標題'), nTitle),
       h('label', { class: 'field' }, h('span', {}, '設定來源'), nSource),
       h('label', { class: 'field' }, h('span', {}, '組數（1～8）'), nGroups),
-      h('label', { class: 'field' }, nRehearsal, ' 加入彩排示範題目（每組 2 題，假資料，方便彩排）'), nBtn),
+      h('label', { class: 'field' }, nMock, ' 加入模擬資料（全場輪流問答 20 題、小組關注點 26 題，投票階段可以產生模擬投票；需要至少 5 組。正式場次不要勾）'), nBtn),
     h('div', { class: 'card' }, h('h2', {}, '匯入 JSON'), h('p', { class: 'sub' }, '匯入後可見性一律是「私人」；PIN 不會匯出，需要的話重新設定。'), iFile, iBox));
 
   const unsub = onValue(ref(db, 'sessions'), (s) => { sessions = s.val() || {}; renderList(); },

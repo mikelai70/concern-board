@@ -7,9 +7,10 @@
   ],
   "groups": {"count": 5, "max": 8},
   "labels": {"item": "小組關注點", "collection": "建議關注點", "priority": "優先聚焦"},
-  "itemFields": {"rewritten": true, "maxLength": 150},
+  "itemFields": {"maxLength": 150},
   "voter": {"fields": ["name", "group"]},
   "phases": [
+    {"type": "qa",      "label": "全場輪流問答"},
     {"type": "collect", "label": "收集小組關注點"},
     {"type": "merge",   "label": "協力統整"},
     {"type": "share",   "label": "大組分享共創的建議關注點"},

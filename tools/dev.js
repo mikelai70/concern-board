@@ -53,10 +53,10 @@ await fetch(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/${
 const now = Date.now();
 await put('sessions/TEST26', {
   meta: { title: '示範場次（本機）', visibility: 'live', templateId: 'prmc-workshop', schemaVersion: 1, config,
-    phase: { index: 0, type: 'collect' }, groupCount: 5, createdAt: now, updatedAt: now },
+    phase: { index: config.phases.findIndex((p) => p.type === 'collect'), type: 'collect' }, groupCount: 5, createdAt: now, updatedAt: now },
   items: {
-    demo1: { text: '客戶真的會為這個功能付費嗎？', cat: 'impact', groups: { 1: true }, rewritten: false, status: 'active', createdBy: 'seed', createdGroup: 1, createdAt: now, updatedAt: now, updatedBy: 'seed' },
-    demo2: { text: '需要額外的測試設備，預算從哪裡來？', cat: 'cost', groups: { 2: true }, rewritten: true, status: 'active', createdBy: 'seed', createdGroup: 2, createdAt: now + 1, updatedAt: now, updatedBy: 'seed' },
+    demo1: { text: '客戶真的會為這個功能付費嗎？', cat: 'impact', groups: { 1: true }, status: 'active', createdBy: 'seed', createdGroup: 1, createdAt: now, updatedAt: now, updatedBy: 'seed' },
+    demo2: { text: '需要額外的測試設備，預算從哪裡來？', cat: 'cost', groups: { 2: true }, status: 'active', createdBy: 'seed', createdGroup: 2, createdAt: now + 1, updatedAt: now, updatedBy: 'seed' },
   },
 });
 await put('secrets/TEST26', { helperPin: '111111', hostPin: '222222' });

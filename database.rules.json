@@ -79,6 +79,21 @@
               ".validate": "auth.uid === 'BkEeFSDkL9YW98rv5qxFTgG06Lu1' || newData.val() === now"
             }
           }
+        },
+        "questions": {
+          "$id": {
+            ".write": "auth != null && (auth.uid === 'BkEeFSDkL9YW98rv5qxFTgG06Lu1' || (root.child('sessions/'+$code+'/meta/visibility').val() === 'live' && root.child('secrets/'+$code+'/hostPin').exists() && root.child('access/'+$code+'/hosts/'+auth.uid+'/pin').val() === root.child('secrets/'+$code+'/hostPin').val()) || (root.child('sessions/'+$code+'/meta/visibility').val() === 'live' && root.child('sessions/'+$code+'/meta/phase/type').val() === 'qa' && root.child('secrets/'+$code+'/helperPin').exists() && root.child('access/'+$code+'/helpers/'+auth.uid+'/pin').val() === root.child('secrets/'+$code+'/helperPin').val() && (!data.exists() || data.child('group').val() === root.child('access/'+$code+'/helpers/'+auth.uid+'/group').val()) && (!newData.exists() || newData.child('group').val() === root.child('access/'+$code+'/helpers/'+auth.uid+'/group').val())))",
+            ".validate": "newData.hasChildren(['text','cat','group','createdAt'])",
+            "text": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 150"
+            },
+            "cat": {
+              ".validate": "newData.isString()"
+            },
+            "group": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 8"
+            }
+          }
         }
       }
     },
