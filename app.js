@@ -1008,6 +1008,7 @@ function viewScreen(code) {
   mount(h('div', { class: 'scr-head' }, h('div', {}, title, phase), h('div', { class: 'scr-right' }, tools, connDot())), main, foot);
   // 投影頁本身的組別按鈕（T40：只存在這個頁面、不同步、不存檔）
   const qaFilter = new Set();
+  const shareShown = new Set(); // U9：大組分享點亮的組別（預設全部隱藏，重新整理就清空）
   const groupBar = h('div', { class: 'scr-groupbar' });
   main.before(groupBar);
   function paintGroupBar(groupCount, selected, onChange, withAll) {
@@ -1017,6 +1018,10 @@ function viewScreen(code) {
       btns.push(h('button', { class: selected.has(g) ? 'on' : '', onclick: () => { if (selected.has(g)) selected.delete(g); else selected.add(g); onChange(); } }, `第 ${g} 組`));
     }
     groupBar.replaceChildren(...btns);
+  }
+  /** 大組分享的題目卡（第 ③ 批補上合併標籤與該組原始題目） */
+  function shareCard(cfg, items, it, group) {
+    return card(cfg, it, false);
   }
   function qaCard(cfg, q, big) {
     const c = catOf(cfg, q.cat);
@@ -1047,8 +1052,20 @@ function viewScreen(code) {
     const p = meta.phase || {};
     title.textContent = meta.title;
     phase.textContent = phaseLabel(meta);
-    tools.hidden = p.type === 'vote' || p.type === 'results' || p.type === 'qa';
-    groupBar.hidden = p.type !== 'qa';
+    tools.hidden = p.type === 'vote' || p.type === 'results' || p.type === 'qa' || p.type === 'share';
+    groupBar.hidden = p.type !== 'qa' && p.type !== 'share';
+
+    if (p.type === 'share') { // U9、T40：各組按鈕可複選、預設全部隱藏；欄位數＝組數、位置固定
+      paintGroupBar(meta.groupCount, shareShown, paint, false);
+      const groups = L.itemsByGroup(items, meta.groupCount);
+      const grid = columns(groups.map((g) => {
+        const on = shareShown.has(g.group);
+        return h('div', { class: `scr-col${on ? '' : ' off'}` }, h('h3', {}, `第 ${g.group} 組`),
+          on ? (g.items.length ? g.items.map((it) => shareCard(cfg, items, it, g.group)) : h('div', { class: 'scr-empty' }, '（尚無題目）')) : null);
+      }));
+      main.replaceChildren(grid);
+      return;
+    }
 
     if (p.type === 'qa') { // U5：累積清單、最新一題放大（T37）；collect 起不再顯示（T41）
       const all = L.orderQuestions(last.questions);
